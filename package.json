@@ -59,7 +59,8 @@
     "flatted": "3.4.2",
     "cookie": "0.7.0",
     "glob": "14.0.6",
-    "satori": "0.33.5"
+    "satori": "0.33.5",
+    "fflate": "0.7.5"
   },
   "devDependencies": {
     "@types/node": "18.0.1",
