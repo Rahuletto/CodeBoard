@@ -5,12 +5,14 @@ import { useLayoutEffect, useState } from 'react';
 import generalStyles from '../../styles/General.module.css';
 
 // Icons
-const FaGithub = dynamic<React.ComponentProps<IconType>>(() => import('react-icons-ng/fa').then(mod => mod.FaGithub), { ssr: false })
+const FaGithub = dynamic<React.ComponentProps<IconType>>(
+  () => import('react-icons-ng/fa').then((mod) => mod.FaGithub),
+  { ssr: false },
+);
 
 // Auth
 import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
 import { useSupabaseClient } from '@supabase/auth-helpers-react';
-import { useRouter } from 'next/router';
 import { IconType } from 'react-icons-ng';
 
 // Lazy loading
@@ -21,7 +23,6 @@ const Header = dynamic(() => import('../../components/Header'), { ssr: true });
 
 export default function SignIn() {
   const supabaseClient = useSupabaseClient();
-  const router = useRouter();
   // DARK MODE & LIGHT MODE
   const [theme, setTheme] = useState<'light' | 'dark' | string>('dark');
 
@@ -96,4 +97,4 @@ export const getServerSideProps = async (ctx) => {
   };
 };
 
-export const config = { runtime: "experimental-edge" }
+export const config = { runtime: 'experimental-edge' };

@@ -13,20 +13,20 @@ import styles from '../styles/Account.module.css';
 // Icons
 const FaGithub = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/fa').then((mod) => mod.FaGithub),
-  { ssr: false }
+  { ssr: false },
 );
 const FaUser = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/fa').then((mod) => mod.FaUser),
-  { ssr: false }
+  { ssr: false },
 );
 
 const LuRefreshCw = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuRefreshCw),
-  { ssr: false }
+  { ssr: false },
 );
 const Md2RobotExcited = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/md2').then((mod) => mod.Md2RobotExcited),
-  { ssr: false }
+  { ssr: false },
 );
 
 // Our imports
@@ -34,7 +34,6 @@ import { PostgrestError } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { IconType } from 'react-icons-ng';
 import { User } from '../utils/types/user';
-import redis from '../utils/redis';
 import { HiCheckBadge } from 'react-icons-ng/hi';
 
 // Lazy loading
@@ -201,7 +200,7 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
                   <input
                     onContextMenu={() => {}}
                     checked={isUser}
-                    onChange={(event) => {
+                    onChange={(_event) => {
                       switchMode();
                     }}
                     type="checkbox"
@@ -268,22 +267,20 @@ export const getServerSideProps = async (ctx) => {
       },
     };
 
-  const id = session?.user?.user_metadata?.provider_id;
+  const { data: user }: { data: User } = await supabase
+    .from('Users')
+    .select()
+    .eq('id', session?.user?.user_metadata?.provider_id)
+    .limit(1)
+    .single();
 
-    const { data: user }: { data: User } = await supabase
-      .from('Users')
-      .select()
-      .eq('id', session?.user?.user_metadata?.provider_id)
-      .limit(1)
-      .single();
-  
-  if(!user) return {
+  if (!user)
+    return {
       redirect: {
         destination: '/auth/signin',
         permanent: false,
-      }
-  }
-
+      },
+    };
 
   const {
     data: boards,

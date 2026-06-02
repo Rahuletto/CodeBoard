@@ -13,24 +13,19 @@ import { loadLanguage } from '@uiw/codemirror-extensions-langs';
 // Icons from React-Icons-NG (Thanks 💖)
 const LuShieldOff = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuShieldOff),
-  { ssr: false }
+  { ssr: false },
 );
 const LuShieldCheck = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuShieldCheck),
-  { ssr: false }
+  { ssr: false },
 );
 const LuTimer = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuTimer),
-  { ssr: false }
+  { ssr: false },
 );
 const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuTimerOff),
-  { ssr: false }
-);
-
-const GoGitBranch = dynamic<React.ComponentProps<IconType>>(
-  () => import('react-icons-ng/go').then((mod) => mod.GoGitBranch),
-  { ssr: false }
+  { ssr: false },
 );
 
 // Auth and Database
@@ -78,7 +73,7 @@ const PrettierButton = dynamic(
   () => import('../../components/PrettierButton'),
   {
     ssr: false,
-  }
+  },
 );
 const InfoButton = dynamic(() => import('../../components/InfoButton'), {
   ssr: false,
@@ -93,7 +88,13 @@ const Save = dynamic(() => import('../../components/Save'), {
   ssr: false,
 });
 
-export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: User | null }) {
+export default function Edit({
+  board,
+  madeBy,
+}: {
+  board: FetchResponse;
+  madeBy: User | null;
+}) {
   const { show } = useContextMenu({
     id: 'input',
   });
@@ -146,8 +147,8 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
   // Language initialization ---------------------------------
   const [language, setLanguage] = useState(
     loadLanguage(
-      file.language == 'none' ? 'markdown' : (file.language as Languages)
-    )
+      file.language == 'none' ? 'markdown' : (file.language as Languages),
+    ),
   );
 
   // ---------------------------------
@@ -155,7 +156,7 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
   // ---------------------------------
 
   const onChange = React.useCallback(
-    (value: string, viewUpdate: any) => {
+    (value: string, _viewUpdate: any) => {
       if (file.language == 'none') setFileName(fileName.split('.')[0] + '.md');
 
       const changed = files.find((a) => a.name === fileName);
@@ -164,17 +165,17 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
       setCode(value);
       return;
     },
-    [fileName]
+    [fileName],
   );
 
   const onTerminal = React.useCallback(
-    (value: string, viewUpdate: any) => {
+    (value: string, _viewUpdate: any) => {
       const changed = files.find((a) => a.name === fileName);
       changed.terminal = value;
 
       return;
     },
-    [fileName]
+    [fileName],
   );
 
   // ---------------------------------
@@ -185,8 +186,8 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
   useEffect(() => {
     setLanguage(
       loadLanguage(
-        file.language == 'none' ? 'markdown' : (file.language as Languages)
-      )
+        file.language == 'none' ? 'markdown' : (file.language as Languages),
+      ),
     );
   }, [file.language]);
 
@@ -219,7 +220,7 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
             files={files}
             setFiles={setFiles}
           />
-        </div>
+        </div>,
       );
     });
 
@@ -260,10 +261,10 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
 
     const l =
       extensions.find((x) =>
-        x.key.includes('.' + name.replace('.', '^').split('^')[1])
+        x.key.includes('.' + name.replace('.', '^').split('^')[1]),
       )?.name ||
       extensions.find((x) =>
-        x.key.includes('.' + name.split('.')[name.split('.').length - 1])
+        x.key.includes('.' + name.split('.')[name.split('.').length - 1]),
       )?.name ||
       'none';
 
@@ -335,8 +336,7 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
 
   // Find if its File ---------------------------------
   function isFile(dataTransfer: DataTransfer) {
-    if (dataTransfer.types[0] == 'Files') return true;
-    else false;
+    return dataTransfer.types[0] == 'Files';
   }
 
   // ------------------------------------------------------------------
@@ -348,18 +348,18 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
       <main
         onDragEnter={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(true) : null;
+          if (isFile(e.dataTransfer)) setDrag(true);
         }}
         onDragOver={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(true) : null;
+          if (isFile(e.dataTransfer)) setDrag(true);
         }}
         onDragLeave={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(false) : null;
+          if (isFile(e.dataTransfer)) setDrag(false);
         }}
         onDrop={(e) => {
-          isFile(e.dataTransfer) ? handleDrop(e) : null;
+          if (isFile(e.dataTransfer)) handleDrop(e);
         }}
         className={generalStyles.main}>
         {save ? <Save /> : null}
@@ -381,11 +381,11 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
           uploadFile={uploadFile}
         />
 
-        <Features session={session} user={madeBy}/>
+        <Features session={session} user={madeBy} />
 
         <div
           className={[generalStyles.grid, 'grid', drag ? 'dragging' : ''].join(
-            ' '
+            ' ',
           )}>
           <InfoButton metadata={metadata} setMetadata={setMetadata} />
           <div
@@ -576,28 +576,26 @@ export default function Edit({ board, madeBy }: { board: FetchResponse, madeBy: 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
   const supabase = createPagesServerClient(context);
 
-  const {
-    data
-  } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getUser();
 
   let madeBy = null;
-  
+
   if (!data)
-  return {
-redirect: {
-  permanent: false,
+    return {
+      redirect: {
+        permanent: false,
         destination: `/bin/${context.params.id as string}`,
       },
     };
   const board = await sudoFetch(supabase, context.params.id as string);
-  
+
   if (!board || board.author != data?.user?.user_metadata?.provider_id)
-  return {
-redirect: {
-  permanent: false,
-  destination: `/bin/${context.params.id as string}`,
-},
-};
+    return {
+      redirect: {
+        permanent: false,
+        destination: `/bin/${context.params.id as string}`,
+      },
+    };
 
   if (data?.user) {
     const { data: user } = await supabase
@@ -608,5 +606,5 @@ redirect: {
       .single();
     if (user) madeBy = user;
   }
-return { props: { board: board, madeBy: madeBy } };
+  return { props: { board: board, madeBy: madeBy } };
 }

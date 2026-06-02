@@ -13,13 +13,15 @@ import { langs } from '@uiw/codemirror-extensions-langs';
 const MetaTags = dynamic(() => import('../../components/Metatags'), {
   ssr: true,
 });
-const CodeBoard = dynamic(() => import('../../components/CodeBoard'), {ssr: true});
+const CodeBoard = dynamic(() => import('../../components/CodeBoard'), {
+  ssr: true,
+});
 const Header = dynamic(() => import('../../components/Header'), { ssr: true });
 const Footer = dynamic(() => import('../../components/Footer'), { ssr: false });
 
 const Docs: NextPage = () => {
   const nodejs = `const body = {\n  name: "Board name",\n  description: "The description of board",\n  files: [\n    {\n      name: "untitled.js",\n      language: "javascript",\n      value: "console.log('hello world')"\n    }\n  ]\n}\nconst JSONBody = JSON.stringify(body)\n\nawait fetch('https://codeboard.tech/api/save', {\n  method: "POST",\n  headers: {\n    "Content-Type": 'application/json',\n    "Authorization": "API-KEY"\n  },\n  body: JSONBody\n})`;
-  const cURL = `curl -X POST -d '{"name": "Board name","description": "The description of board","files": [{"name":"untitled.js","language":"javascript","value":"console.log(\'hello world\')"}] }' -H 'Content-Type: application/json' -H 'Authorization: API-KEY'\n  https://codeboard.tech/api/save`;
+  const cURL = `curl -X POST -d '{"name": "Board name","description": "The description of board","files": [{"name":"untitled.js","language":"javascript","value":"console.log('hello world')"}] }' -H 'Content-Type: application/json' -H 'Authorization: API-KEY'\n  https://codeboard.tech/api/save`;
 
   const [code, setCode] = useState(nodejs);
   const router = useRouter();
@@ -85,7 +87,7 @@ const Docs: NextPage = () => {
             </h3>
             <div
               style={{
-                marginTop: "20px",
+                marginTop: '20px',
                 height: 'auto',
                 padding: '14px 6px',
                 border: '5px solid var(--background-dark)',
@@ -103,7 +105,7 @@ const Docs: NextPage = () => {
             </div>
             <br></br>
             <h3>Example</h3>
-            <p style={{ fontFamily: "var(--mono-font)" }}>Request</p>
+            <p style={{ fontFamily: 'var(--mono-font)' }}>Request</p>
             <div
               style={{
                 border: '5px solid var(--background-dark)',
@@ -146,17 +148,13 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={code}
                 readOnly={true}
-                language={
-                  code == cURL
-                    ? langs.shell()
-                    : langs.javascript()
-                }
+                language={code == cURL ? langs.shell() : langs.javascript()}
                 theme={theme}
               />
             </div>
 
             <br></br>
-            <p style={{ fontFamily: "var(--mono-font)" }}>Response JSON</p>
+            <p style={{ fontFamily: 'var(--mono-font)' }}>Response JSON</p>
 
             <div
               style={{

@@ -1,7 +1,9 @@
 // Icons
 import dynamic from 'next/dynamic';
-const FaCaretDown = dynamic<React.ComponentProps<IconType>>(() => import('react-icons-ng/fa').then(mod => mod.FaCaretDown), { ssr: false })
-
+const FaCaretDown = dynamic<React.ComponentProps<IconType>>(
+  () => import('react-icons-ng/fa').then((mod) => mod.FaCaretDown),
+  { ssr: false },
+);
 
 // Our Imports
 import { IconType } from 'react-icons-ng';
@@ -22,11 +24,11 @@ const FileSelect: React.FC<FileSelectProps> = ({
 }) => {
   function showEdit(file: BoardFile) {
     const div = document.getElementsByClassName(
-      `edit-${file.name.replaceAll('.', '-')}`
+      `edit-${file.name.replaceAll('.', '-')}`,
     )[0];
 
     const input = document.getElementsByClassName(
-      `file-name-${file.name.replaceAll('.', '-')}`
+      `file-name-${file.name.replaceAll('.', '-')}`,
     )[0];
 
     const back = document.querySelector<HTMLElement>(`.backdrop`);
@@ -39,7 +41,7 @@ const FileSelect: React.FC<FileSelectProps> = ({
     <div
       onContextMenu={(e) => {
         e.preventDefault();
-        edit ? showEdit(file) : null;
+        if (edit) showEdit(file);
       }}
       onClick={() => setFileName(file.name)}
       className={

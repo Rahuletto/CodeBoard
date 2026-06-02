@@ -1,5 +1,5 @@
 // NextJS Stuff
-import type { GetServerSidePropsContext, NextPage } from 'next';
+import type { GetServerSidePropsContext } from 'next';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import React, { FormEvent, useEffect, useMemo, useState } from 'react';
@@ -18,19 +18,19 @@ import { useSession, useSupabaseClient } from '@supabase/auth-helpers-react';
 // Icons from React-Icons-NG (Thanks 💖)
 const LuShieldOff = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuShieldOff),
-  { ssr: false }
+  { ssr: false },
 );
 const LuShieldCheck = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuShieldCheck),
-  { ssr: false }
+  { ssr: false },
 );
 const LuTimer = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuTimer),
-  { ssr: false }
+  { ssr: false },
 );
 const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuTimerOff),
-  { ssr: false }
+  { ssr: false },
 );
 
 // Our Imports
@@ -49,7 +49,6 @@ import 'allotment/dist/style.css';
 import { IconType } from 'react-icons-ng';
 import BoardLoader from '../components/BoardLoader';
 import { formatCode } from '../utils/prettier';
-import { createServerClient } from '@supabase/ssr';
 import { User } from '../utils/types/user';
 import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
 
@@ -83,7 +82,7 @@ const Save = dynamic(() => import('../components/Save'), {
   ssr: false,
 });
 
-export default function Index ({ madeBy }: {madeBy: User | null}) {
+export default function Index({ madeBy }: { madeBy: User | null }) {
   const router = useRouter();
   const session = useSession();
   const supabase = useSupabaseClient();
@@ -133,8 +132,8 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
   // Language initialization ---------------------------------
   const [language, setLanguage] = useState(
     loadLanguage(
-      file.language == 'none' ? 'markdown' : (file.language as Languages)
-    )
+      file.language == 'none' ? 'markdown' : (file.language as Languages),
+    ),
   );
 
   const keyId = makeid(8); // Assigning here so you cant spam a board to be saved with multiple keys
@@ -144,16 +143,16 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
   // ---------------------------------
 
   const onTerminal = React.useCallback(
-    (value: string, viewUpdate: any) => {
+    (value: string, _viewUpdate: any) => {
       const changed = files.find((a) => a.name === fileName);
       changed.terminal = value;
       return;
     },
-    [fileName]
+    [fileName],
   );
 
   const onChange = React.useCallback(
-    (value: string, viewUpdate: any) => {
+    (value: string, _viewUpdate: any) => {
       if (file.language == 'none') setFileName(fileName.split('.')[0] + '.md');
 
       const changed = files.find((a) => a.name === fileName);
@@ -162,7 +161,7 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
       setCode(value);
       return;
     },
-    [fileName]
+    [fileName],
   );
 
   // ---------------------------------
@@ -173,8 +172,8 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
   useEffect(() => {
     setLanguage(
       loadLanguage(
-        file.language == 'none' ? 'markdown' : (file.language as Languages)
-      )
+        file.language == 'none' ? 'markdown' : (file.language as Languages),
+      ),
     );
   }, [file.language]);
 
@@ -230,7 +229,7 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
             files={files}
             setFiles={setFiles}
           />
-        </div>
+        </div>,
       );
     });
 
@@ -243,11 +242,11 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
 
   function keybindEdit(file: BoardFile) {
     const div = document.getElementsByClassName(
-      `edit-${file.name.replaceAll('.', '-')}`
+      `edit-${file.name.replaceAll('.', '-')}`,
     )[0];
 
     const input = document.getElementsByClassName(
-      `file-name-${file.name.replaceAll('.', '-')}`
+      `file-name-${file.name.replaceAll('.', '-')}`,
     )[0];
 
     const back = document.querySelector<HTMLElement>(`.backdrop`);
@@ -268,7 +267,7 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
   }
 
   async function uploadFile(fls: FileList) {
-    let limit = madeBy.verified ? 10 : (session ? 5 : 2);
+    let limit = madeBy.verified ? 10 : session ? 5 : 2;
     if (files.length >= limit) return;
     if (!fls[0]) return;
 
@@ -288,10 +287,10 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
 
     const l =
       extensions.find((x) =>
-        x.key.includes('.' + name.replace('.', '^').split('^')[1])
+        x.key.includes('.' + name.replace('.', '^').split('^')[1]),
       )?.name ||
       extensions.find((x) =>
-        x.key.includes('.' + name.split('.')[name.split('.').length - 1])
+        x.key.includes('.' + name.split('.')[name.split('.').length - 1]),
       )?.name ||
       'none';
 
@@ -360,8 +359,7 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
   // Find if its File ------------------------------------------------
 
   function isFile(dataTransfer: DataTransfer) {
-    if (dataTransfer.types[0] == 'Files') return true;
-    else false;
+    return dataTransfer.types[0] == 'Files';
   }
 
   // ------------------------------------------------------------------
@@ -383,18 +381,18 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
       <main
         onDragEnter={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(true) : null;
+          if (isFile(e.dataTransfer)) setDrag(true);
         }}
         onDragOver={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(true) : null;
+          if (isFile(e.dataTransfer)) setDrag(true);
         }}
         onDragLeave={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(false) : null;
+          if (isFile(e.dataTransfer)) setDrag(false);
         }}
         onDrop={(e) => {
-          isFile(e.dataTransfer) ? handleDrop(e) : null;
+          if (isFile(e.dataTransfer)) handleDrop(e);
         }}
         className={generalStyles.main}>
         {save ? <Save /> : null}
@@ -420,7 +418,7 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
 
         <div
           className={[generalStyles.grid, 'grid', drag ? 'dragging' : ''].join(
-            ' '
+            ' ',
           )}>
           <InfoButton metadata={metadata} setMetadata={setMetadata} />
           <div
@@ -622,15 +620,12 @@ export default function Index ({ madeBy }: {madeBy: User | null}) {
       </main>
     </div>
   );
-};
-
+}
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
   const supabase = createPagesServerClient(context);
 
-  const {
-    data
-  } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getUser();
 
   let madeBy = null;
 

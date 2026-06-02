@@ -40,7 +40,7 @@ import styles from '../styles/Index.module.css';
 // Icons
 const FaHeartBroken = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/fa').then((mod) => mod.FaHeartBroken),
-  { ssr: false }
+  { ssr: false },
 );
 
 // Loader
@@ -85,18 +85,18 @@ function MyApp({ Component, pageProps: { ...pageProps } }: AppProps) {
           event.ctrlKey
             ? 'ctrl'
             : event.altKey
-            ? 'alt'
-            : event.shiftKey
-            ? 'shift'
-            : event.key
-        )
+              ? 'alt'
+              : event.shiftKey
+                ? 'shift'
+                : event.key,
+        ),
       ).forEach((a) => {
         (a as HTMLElement).style.transform = 'scale(0.9)';
         (a as HTMLElement).style.opacity = '0.7';
       });
     });
 
-    window.addEventListener('keyup', (event) => {
+    window.addEventListener('keyup', (_event) => {
       Array.from(document.querySelectorAll('.key span')).forEach((a) => {
         (a as HTMLElement).style.transform = 'scale(1)';
         (a as HTMLElement).style.opacity = '1';
@@ -137,7 +137,7 @@ class ErrorBoundary extends React.Component {
 
     this.state = { hasError: false };
   }
-  static getDerivedStateFromError(error: any) {
+  static getDerivedStateFromError(_error: any) {
     return { hasError: true };
   }
   componentDidCatch(error: any, errorInfo: any) {
