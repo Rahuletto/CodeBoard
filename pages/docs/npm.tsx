@@ -10,12 +10,13 @@ import styles from '../../styles/Docs.module.css';
 
 import { langs } from '@uiw/codemirror-extensions-langs';
 
-
 // Lazy loading
 const MetaTags = dynamic(() => import('../../components/Metatags'), {
   ssr: true,
 });
-const CodeBoard = dynamic(() => import('../../components/CodeBoard'), {ssr: true});
+const CodeBoard = dynamic(() => import('../../components/CodeBoard'), {
+  ssr: true,
+});
 const Header = dynamic(() => import('../../components/Header'), { ssr: true });
 const Footer = dynamic(() => import('../../components/Footer'), { ssr: false });
 const Docs: NextPage = () => {
@@ -508,7 +509,7 @@ const Docs: NextPage = () => {
                 marginBottom: '20px',
               }}>
               <CodeBoard
-                code={`{\r\n  name: string;\r\n  description: string;\r\n  files: BoardFile[]; \/\/ BoardFile type shown below\r\n  url: string;\r\n  key: string;\r\n  createdAt: number;\r\n  encrypt: boolean;\r\n  autoVanish: boolean;\r\n  fork: {\r\n    status: boolean;\r\n    key: string;\r\n    name: string;\r\n  };\r\n  author?: string | null;\r\n  bot: boolean;\r\n  status: number; \/\/ HTTP Status Code\r\n}`}
+                code={`{\r\n  name: string;\r\n  description: string;\r\n  files: BoardFile[]; // BoardFile type shown below\r\n  url: string;\r\n  key: string;\r\n  createdAt: number;\r\n  encrypt: boolean;\r\n  autoVanish: boolean;\r\n  fork: {\r\n    status: boolean;\r\n    key: string;\r\n    name: string;\r\n  };\r\n  author?: string | null;\r\n  bot: boolean;\r\n  status: number; // HTTP Status Code\r\n}`}
                 readOnly={true}
                 language={langs.typescript()}
                 theme={theme}

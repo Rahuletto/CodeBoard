@@ -29,3 +29,16 @@ We don't have facility to run the code ;(
 We would love you to contribute to such a young project. We don't have any contribution guides in the moment. But we will have one in the near future.
 
 Now, If you know what you are doing, YES ! You can contribute and support our work with Pull Requests. Thank you in advance !
+
+## Linting and formatting
+
+This repo uses [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) and [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html).
+
+- `bun run lint` — run Oxlint
+- `bun run lint:fix` — run Oxlint with autofixes
+- `bun run format` — format with Oxfmt
+- `bun run format:check` — check formatting without writing files
+
+Oxfmt's settings in `.oxfmtrc.json` mirror the existing Prettier config (80-column width,
+single quotes, semicolons). The Prettier config is kept because the app itself uses Prettier
+at runtime.

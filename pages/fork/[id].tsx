@@ -14,24 +14,24 @@ import { loadLanguage } from '@uiw/codemirror-extensions-langs';
 // Icons from React-Icons-NG (Thanks 💖)
 const LuShieldOff = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuShieldOff),
-  { ssr: false }
+  { ssr: false },
 );
 const LuShieldCheck = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuShieldCheck),
-  { ssr: false }
+  { ssr: false },
 );
 const LuTimer = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuTimer),
-  { ssr: false }
+  { ssr: false },
 );
 const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/lu').then((mod) => mod.LuTimerOff),
-  { ssr: false }
+  { ssr: false },
 );
 
 const GoGitBranch = dynamic<React.ComponentProps<IconType>>(
   () => import('react-icons-ng/go').then((mod) => mod.GoGitBranch),
-  { ssr: false }
+  { ssr: false },
 );
 
 // Auth and Database
@@ -80,7 +80,7 @@ const PrettierButton = dynamic(
   () => import('../../components/PrettierButton'),
   {
     ssr: false,
-  }
+  },
 );
 const InfoButton = dynamic(() => import('../../components/InfoButton'), {
   ssr: false,
@@ -95,8 +95,13 @@ const Save = dynamic(() => import('../../components/Save'), {
   ssr: false,
 });
 
-export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: User }) {
-
+export default function Fork({
+  board,
+  madeBy,
+}: {
+  board: FetchResponse;
+  madeBy: User;
+}) {
   const { show } = useContextMenu({
     id: 'input',
   });
@@ -106,7 +111,7 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
       event: e,
     });
   }
-  
+
   const router = useRouter();
   const session = useSession();
   const supabase = useSupabaseClient();
@@ -149,8 +154,8 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
   // Language initialization ---------------------------------
   const [language, setLanguage] = useState(
     loadLanguage(
-      file.language == 'none' ? 'markdown' : (file.language as Languages)
-    )
+      file.language == 'none' ? 'markdown' : (file.language as Languages),
+    ),
   );
 
   const keyId = makeid(8); // Assigning here so you cant spam a board to be saved with multiple keys
@@ -160,7 +165,7 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
   // ---------------------------------
 
   const onChange = React.useCallback(
-    (value: string, viewUpdate: any) => {
+    (value: string, _viewUpdate: any) => {
       if (file.language == 'none') setFileName(fileName.split('.')[0] + '.md');
 
       const changed = files.find((a) => a.name === fileName);
@@ -169,17 +174,17 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
       setCode(value);
       return;
     },
-    [fileName]
+    [fileName],
   );
 
   const onTerminal = React.useCallback(
-    (value: string, viewUpdate: any) => {
+    (value: string, _viewUpdate: any) => {
       const changed = files.find((a) => a.name === fileName);
       changed.terminal = value;
 
       return;
     },
-    [fileName]
+    [fileName],
   );
 
   // ---------------------------------
@@ -190,8 +195,8 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
   useEffect(() => {
     setLanguage(
       loadLanguage(
-        file.language == 'none' ? 'markdown' : (file.language as Languages)
-      )
+        file.language == 'none' ? 'markdown' : (file.language as Languages),
+      ),
     );
   }, [file.language]);
 
@@ -224,7 +229,7 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
             files={files}
             setFiles={setFiles}
           />
-        </div>
+        </div>,
       );
     });
 
@@ -265,10 +270,10 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
 
     const l =
       extensions.find((x) =>
-        x.key.includes('.' + name.replace('.', '^').split('^')[1])
+        x.key.includes('.' + name.replace('.', '^').split('^')[1]),
       )?.name ||
       extensions.find((x) =>
-        x.key.includes('.' + name.split('.')[name.split('.').length - 1])
+        x.key.includes('.' + name.split('.')[name.split('.').length - 1]),
       )?.name ||
       'none';
 
@@ -337,8 +342,7 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
 
   // Find if its File ---------------------------------
   function isFile(dataTransfer: DataTransfer) {
-    if (dataTransfer.types[0] == 'Files') return true;
-    else false;
+    return dataTransfer.types[0] == 'Files';
   }
 
   // ------------------------------------------------------------------
@@ -350,18 +354,18 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
       <main
         onDragEnter={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(true) : null;
+          if (isFile(e.dataTransfer)) setDrag(true);
         }}
         onDragOver={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(true) : null;
+          if (isFile(e.dataTransfer)) setDrag(true);
         }}
         onDragLeave={(e) => {
           e.preventDefault();
-          isFile(e.dataTransfer) ? setDrag(false) : null;
+          if (isFile(e.dataTransfer)) setDrag(false);
         }}
         onDrop={(e) => {
-          isFile(e.dataTransfer) ? handleDrop(e) : null;
+          if (isFile(e.dataTransfer)) handleDrop(e);
         }}
         className={generalStyles.main}>
         {save ? <Save /> : null}
@@ -387,7 +391,7 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
 
         <div
           className={[generalStyles.grid, 'grid', drag ? 'dragging' : ''].join(
-            ' '
+            ' ',
           )}>
           <InfoButton metadata={metadata} setMetadata={setMetadata} />
           <div
@@ -420,7 +424,7 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
                 onSubmit={(event) => handleSubmit(event)}>
                 <div className={styles.name}>
                   <input
-                  onContextMenu={displayMenu}
+                    onContextMenu={displayMenu}
                     style={{ fontWeight: '600' }}
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
@@ -456,7 +460,7 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
 
                     <label className="switch">
                       <input
-                      onContextMenu={() => setVanish(!vanish)}
+                        onContextMenu={() => setVanish(!vanish)}
                         checked={vanish}
                         onChange={() => setVanish(!vanish)}
                         type="checkbox"
@@ -469,7 +473,7 @@ export default function Fork({ board, madeBy }: { board: FetchResponse, madeBy: 
                     <p>Encryption</p>
                     <label className="switch">
                       <input
-                      onContextMenu={() => setEncrypt(!encrypt)}
+                        onContextMenu={() => setEncrypt(!encrypt)}
                         checked={encrypt}
                         onChange={() => {
                           setEncrypt(!encrypt);
@@ -603,9 +607,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
       },
     };
 
-    const {
-      data
-    } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getUser();
 
   let madeBy = null;
   if (data?.user) {

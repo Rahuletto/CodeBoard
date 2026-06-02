@@ -34,19 +34,18 @@ export default async function GET(req: NextRequest) {
   const res = NextResponse.next();
 
   if (req.method != 'GET')
-      return new Response(
-        JSON.stringify({
-          message: 'Invaid Method ! EXPECTED: GET method.',
-          status: 405,
-        }),
-        {
-          status: 405,
-          headers: {
-            'content-type': 'application/json',
-          },
-        }
-      );
-
+    return new Response(
+      JSON.stringify({
+        message: 'Invaid Method ! EXPECTED: GET method.',
+        status: 405,
+      }),
+      {
+        status: 405,
+        headers: {
+          'content-type': 'application/json',
+        },
+      },
+    );
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get('id');
@@ -75,11 +74,10 @@ export default async function GET(req: NextRequest) {
         headers: {
           'content-type': 'application/json',
         },
-      }
+      },
     );
 
-
-  let boardRaw: Board = await redis.get(`board-${id}`)
+  let boardRaw: Board = await redis.get(`board-${id}`);
 
   if (!boardRaw) {
     const { data }: { data: Board } = await supabase
@@ -89,8 +87,8 @@ export default async function GET(req: NextRequest) {
       .limit(1)
       .single();
 
-    boardRaw = data
-    if (data) await redis.set(`board-${id}`, data, { ex: 60 * 3 })
+    boardRaw = data;
+    if (data) await redis.set(`board-${id}`, data, { ex: 60 * 3 });
   }
 
   if (!boardRaw)
@@ -105,7 +103,7 @@ export default async function GET(req: NextRequest) {
           'content-type': 'application/json',
           'cache-control': 'public, s-maxage=1200, stale-while-revalidate=600',
         },
-      }
+      },
     );
 
   if (
@@ -113,12 +111,12 @@ export default async function GET(req: NextRequest) {
       boardRaw?.autoVanish) ||
     boardRaw?.files.length == 0
   ) {
-    const { error: boardError } = await supabase
+    const { error: _boardError } = await supabase
       .from('Boards')
       .delete()
       .eq('key', boardRaw.key);
 
-      if(boardRaw) await redis.del(`board-${id}`)
+    if (boardRaw) await redis.del(`board-${id}`);
 
     return new Response(
       JSON.stringify({
@@ -131,7 +129,7 @@ export default async function GET(req: NextRequest) {
           'content-type': 'application/json',
           'cache-control': 'public, s-maxage=1200, stale-while-revalidate=600',
         },
-      }
+      },
     );
   }
 
@@ -160,7 +158,7 @@ export default async function GET(req: NextRequest) {
             name: f.name,
             language: f.language,
             value: AESDecrypt(f.value),
-            terminal: f.terminal ? AESDecrypt(f?.terminal) : null
+            terminal: f.terminal ? AESDecrypt(f?.terminal) : null,
           });
         });
       } else decryptedFiles = boardRaw.files;
@@ -180,7 +178,7 @@ export default async function GET(req: NextRequest) {
           headers: {
             'content-type': 'application/json',
           },
-        }
+        },
       );
     }
 
