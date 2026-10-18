@@ -48,6 +48,7 @@ const ratelimit = {
 export async function middleware(req: NextRequest) {
   const res = NextResponse.next();
   const path = req?.nextUrl?.pathname;
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
 
   const auth = req.headers.get('authorization');
   
@@ -57,7 +58,7 @@ export async function middleware(req: NextRequest) {
       (path == '/api/ping' || path == '/api/teapot' || path == '/api')
     ) {
       const { success, limit, remaining, reset } =
-        await ratelimit.default.limit(req.ip);
+        await ratelimit.default.limit(ip);
 
       res.headers.set('RateLimit-Limit', limit.toString());
       res.headers.set('RateLimit-Remaining', remaining.toString());
@@ -116,7 +117,7 @@ export async function middleware(req: NextRequest) {
       }
 
       const { success, limit, reset, remaining } = await rl.limit(
-        auth ? auth : req.ip
+        auth ? auth : ip
       );
 
       res.headers.set('RateLimit-Limit', limit.toString());

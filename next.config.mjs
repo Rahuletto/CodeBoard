@@ -1,7 +1,6 @@
 /** @type {import('next').NextConfig} */
 const config = {
   poweredByHeader: false,
-  swcMinify: true,
   reactStrictMode: true,
   compress: true,
   images: {
