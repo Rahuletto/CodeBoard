@@ -36,7 +36,7 @@
     "@vercel/analytics": "^1.0.1",
     "@vercel/og": "^0.5.8",
     "allotment": "^1.19.2",
-    "crypto-js": "^4.1.1",
+    "crypto-js": "^4.2.0",
     "next": "^13.4.7",
     "nprogress": "^0.2.0",
     "prettier": "^2.8.8",
@@ -47,6 +47,10 @@
     "react-icons-ng": "^4.8.5",
     "react-loading-skeleton": "^3.3.1"
   },
+  "overrides": {
+    "braces": "3.0.3",
+    "brace-expansion": "1.1.21"
+  },
   "devDependencies": {
     "@types/node": "18.0.1",
     "@types/prettier": "^2.7.3",
@@ -55,8 +59,5 @@
     "eslint": "8.19.0",
     "eslint-config-next": "12.2.0",
     "typescript": "4.7.4"
-  },
-  "overrides": {
-    "brace-expansion": "1.1.21"
   }
 }
