@@ -1,5 +1,4 @@
 // NextJS Stuff
-import { Analytics } from '@vercel/analytics/react';
 import type { AppProps } from 'next/app';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -122,7 +121,6 @@ function MyApp({ Component, pageProps: { ...pageProps } }: AppProps) {
         </style>
         <InputMenu />
         <Component className={dm.variable} {...pageProps} />
-        <Analytics />
       </SessionContextProvider>
     </ErrorBoundary>
   );
@@ -145,6 +143,7 @@ class ErrorBoundary extends React.Component {
   }
   render() {
     if (this.state.hasError) {
+      return (
       <div
         style={{ zIndex: '2000' }}
         className={[styles.dropzone, styles.backdrop, 'droppy'].join(' ')}>
@@ -161,7 +160,8 @@ class ErrorBoundary extends React.Component {
             owner.
           </p>
         </div>
-      </div>;
+      </div>
+      );
     }
 
     //@ts-ignore

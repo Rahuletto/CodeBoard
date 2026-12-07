@@ -35,7 +35,6 @@
     "@uiw/codemirror-theme-atomone": "^4.21.2",
     "@uiw/codemirror-theme-github": "^4.21.2",
     "@uiw/react-codemirror": "^4.21.2",
-    "@vercel/analytics": "^1.0.1",
     "@vercel/og": "^0.5.8",
     "@vinext/cloudflare": "^1.5.0",
     "allotment": "^1.19.2",
