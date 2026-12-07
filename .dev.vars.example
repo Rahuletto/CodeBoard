@@ -1,0 +1,6 @@
+# Names only — copy to .dev.vars (0600, gitignored) or set as Worker secrets.
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_KEY=
+NEXT_PUBLIC_ENCRPT=
+SALT=

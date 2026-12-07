@@ -1,8 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
 
 interface SqlCursor { toArray(): Record<string, unknown>[]; }
-interface SqlStorage { exec(query: string, ...args: unknown[]): SqlCursor; }
-interface DurableObjectCtx { storage: { sql: SqlStorage }; }
+interface SqlStorage {
+  exec(query: string, ...args: unknown[]): SqlCursor;
+}
+interface DurableObjectStorage {
+  sql: SqlStorage;
+  getAlarm(): Promise<number | null>;
+  setAlarm(time: number): Promise<void>;
+}
+interface DurableObjectCtx { storage: DurableObjectStorage; }
 
 export interface UserRow {
   id: string;
@@ -23,12 +30,18 @@ export interface BoardRow {
   createdAt: number;
   author: string | null;
   madeBy: string | null;
+  views: number;
 }
+
+const AUTO_VANISH_MS = 86400 * 1000;
+const ALARM_INTERVAL_MS = 15 * 60 * 1000;
 
 export class CodeBoardStore extends DurableObject {
   private sql: SqlStorage;
+  private storage: DurableObjectStorage;
   constructor(ctx: DurableObjectCtx, env?: unknown) {
     super(ctx as never, env as never);
+    this.storage = ctx.storage;
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -48,8 +61,87 @@ export class CodeBoardStore extends DurableObject {
       fork TEXT,
       createdAt INTEGER,
       author TEXT,
-      madeBy TEXT
+      madeBy TEXT,
+      views INTEGER DEFAULT 0
     )`);
+    // Migration for DBs created before the views counter existed.
+    const cols = this.sql
+      .exec("PRAGMA table_info(boards)")
+      .toArray()
+      .map((r) => String(r.name));
+    if (!cols.includes("views")) {
+      this.sql.exec("ALTER TABLE boards ADD COLUMN views INTEGER DEFAULT 0");
+    }
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_boards_author ON boards(author)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_boards_madeBy ON boards(madeBy)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_boards_createdAt ON boards(createdAt)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_users_apiKey ON users(apiKey)");
+    // Full-text search over board name/description/files (standalone FTS5,
+    // manually synced on insert/update/delete below).
+    this.sql.exec(
+      `CREATE VIRTUAL TABLE IF NOT EXISTS boards_fts USING fts5(key UNINDEXED, name, description, files)`
+    );
+    this.backfillFtsIfNeeded();
+    // Schedule periodic auto-vanish cleanup (also enforced on read paths).
+    void this.ensureAlarm();
+  }
+
+  private async ensureAlarm(): Promise<void> {
+    try {
+      const existing = await this.storage.getAlarm();
+      if (!existing) await this.storage.setAlarm(Date.now() + ALARM_INTERVAL_MS);
+    } catch {
+      // storage alarm API unavailable in some test doubles; read-path expiry still applies.
+    }
+  }
+
+  async alarm(): Promise<void> {
+    const cutoff = Date.now() - AUTO_VANISH_MS;
+    const expired = this.sql
+      .exec("SELECT key FROM boards WHERE autoVanish = 1 AND createdAt < ?", cutoff)
+      .toArray();
+    for (const r of expired) {
+      this.sql.exec("DELETE FROM boards WHERE key = ?", r.key);
+      this.sql.exec("DELETE FROM boards_fts WHERE key = ?", r.key);
+    }
+    try {
+      await this.storage.setAlarm(Date.now() + ALARM_INTERVAL_MS);
+    } catch {}
+  }
+
+  private ftsText(b: BoardRow): string {
+    let filesText = "";
+    try {
+      filesText = (b.files || [])
+        .map((f: unknown) => {
+          const ff = f as { name?: string; value?: string };
+          return `${ff?.name ?? ""} ${ff?.value ?? ""}`;
+        })
+        .join("\n");
+    } catch {}
+    return filesText;
+  }
+
+  private ftsUpsert(b: BoardRow): void {
+    this.sql.exec("DELETE FROM boards_fts WHERE key = ?", b.key);
+    this.sql.exec(
+      "INSERT INTO boards_fts (key, name, description, files) VALUES (?,?,?,?)",
+      b.key,
+      b.name ?? "",
+      b.description ?? "",
+      this.ftsText(b)
+    );
+  }
+
+  private backfillFtsIfNeeded(): void {
+    try {
+      const boardsCount = Number(this.sql.exec("SELECT COUNT(*) AS c FROM boards").toArray()[0]?.c ?? 0);
+      const ftsCount = Number(this.sql.exec("SELECT COUNT(*) AS c FROM boards_fts").toArray()[0]?.c ?? 0);
+      if (boardsCount === ftsCount) return;
+      this.sql.exec("DELETE FROM boards_fts");
+      const rows = this.sql.exec("SELECT * FROM boards").toArray();
+      for (const r of rows) this.ftsUpsert(rowToBoard(r));
+    } catch {}
   }
 
   async getUserById(id: string): Promise<UserRow | null> {
@@ -58,6 +150,7 @@ export class CodeBoardStore extends DurableObject {
     return rowToUser(rows[0]);
   }
   async getUserByApiKey(apiKey: string): Promise<UserRow | null> {
+    if (!apiKey) return null;
     const rows = this.sql.exec("SELECT * FROM users WHERE apiKey = ?", apiKey).toArray();
     if (!rows.length) return null;
     return rowToUser(rows[0]);
@@ -76,13 +169,14 @@ export class CodeBoardStore extends DurableObject {
   }
   async insertBoard(b: BoardRow): Promise<void> {
     this.sql.exec(
-      `INSERT INTO boards (key,name,description,files,encrypt,autoVanish,fork,createdAt,author,madeBy)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO boards (key,name,description,files,encrypt,autoVanish,fork,createdAt,author,madeBy,views)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       b.key, b.name, b.description, JSON.stringify(b.files || []),
       b.encrypt ? 1 : 0, b.autoVanish ? 1 : 0,
       b.fork ? JSON.stringify(b.fork) : null,
-      b.createdAt, b.author, b.madeBy
+      b.createdAt, b.author, b.madeBy, b.views ?? 0
     );
+    this.ftsUpsert(b);
   }
   async updateBoard(key: string, patch: Partial<BoardRow>): Promise<void> {
     const existing = await this.getBoard(key);
@@ -95,31 +189,83 @@ export class CodeBoardStore extends DurableObject {
       merged.fork ? JSON.stringify(merged.fork) : null,
       merged.author, merged.madeBy, key
     );
+    this.ftsUpsert(merged);
   }
   async deleteBoard(key: string): Promise<void> {
     this.sql.exec("DELETE FROM boards WHERE key = ?", key);
+    this.sql.exec("DELETE FROM boards_fts WHERE key = ?", key);
   }
-  async listBoardsByAuthor(author: string): Promise<BoardRow[]> {
-    const rows = this.sql.exec("SELECT * FROM boards WHERE author = ?", author).toArray();
+  // Views are serialized per-DO, so this increment is atomic without locks.
+  async incrementView(key: string): Promise<void> {
+    this.sql.exec("UPDATE boards SET views = COALESCE(views,0) + 1 WHERE key = ?", key);
+  }
+  async listBoardsByAuthor(author: string, limit?: number, offset?: number): Promise<BoardRow[]> {
+    const lim = limit && limit > 0 ? Math.floor(limit) : -1;
+    const off = offset && offset > 0 ? Math.floor(offset) : 0;
+    const rows = this.sql
+      .exec("SELECT * FROM boards WHERE author = ? ORDER BY createdAt DESC LIMIT ? OFFSET ?", author, lim, off)
+      .toArray();
     return rows.map(rowToBoard);
   }
-  async listBoardsByMadeBy(madeBy: string): Promise<BoardRow[]> {
-    const rows = this.sql.exec("SELECT * FROM boards WHERE madeBy = ?", madeBy).toArray();
+  async listBoardsByMadeBy(madeBy: string, limit?: number, offset?: number): Promise<BoardRow[]> {
+    const lim = limit && limit > 0 ? Math.floor(limit) : -1;
+    const off = offset && offset > 0 ? Math.floor(offset) : 0;
+    const rows = this.sql
+      .exec("SELECT * FROM boards WHERE madeBy = ? ORDER BY createdAt DESC LIMIT ? OFFSET ?", madeBy, lim, off)
+      .toArray();
     return rows.map(rowToBoard);
+  }
+  private purgeExpired(): void {
+    const cutoff = Date.now() - AUTO_VANISH_MS;
+    const expired = this.sql
+      .exec("SELECT key FROM boards WHERE autoVanish = 1 AND createdAt < ?", cutoff)
+      .toArray();
+    for (const r of expired) {
+      this.sql.exec("DELETE FROM boards WHERE key = ?", r.key);
+      this.sql.exec("DELETE FROM boards_fts WHERE key = ?", r.key);
+    }
   }
   async listAllBoardKeys(): Promise<string[]> {
-    const rows = this.sql.exec("SELECT key, autoVanish, createdAt FROM boards").toArray();
-    const keys: string[] = [];
-    for (const r of rows) {
-      if (r.autoVanish) {
-        if (Number(r.createdAt) + 86400 * 1000 < Date.now()) {
-          this.sql.exec("DELETE FROM boards WHERE key = ?", r.key);
-          continue;
-        }
-      }
-      keys.push(String(r.key));
-    }
-    return keys;
+    this.purgeExpired();
+    const rows = this.sql.exec("SELECT key FROM boards ORDER BY key").toArray();
+    return rows.map((r) => String(r.key));
+  }
+  // Cursor pagination over board keys (keyset on `key`) for sitemap/mass-fetch.
+  async listBoardKeysPage(
+    limit: number,
+    cursor?: string | null
+  ): Promise<{ keys: string[]; nextCursor: string | null }> {
+    this.purgeExpired();
+    const lim = limit && limit > 0 ? Math.floor(limit) : 1000;
+    const rows = cursor
+      ? this.sql
+          .exec("SELECT key FROM boards WHERE key > ? ORDER BY key LIMIT ?", cursor, lim + 1)
+          .toArray()
+      : this.sql.exec("SELECT key FROM boards ORDER BY key LIMIT ?", lim + 1).toArray();
+    const keys = rows.slice(0, lim).map((r) => String(r.key));
+    const nextCursor = rows.length > lim && keys.length ? keys[keys.length - 1] : null;
+    return { keys, nextCursor };
+  }
+  async searchBoards(q: string, limit = 20, offset = 0): Promise<BoardRow[]> {
+    const terms = (q || "")
+      .replace(/["^]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 8);
+    if (!terms.length) return [];
+    const match = terms.map((t) => `"${t}"*`).join(" OR ");
+    const lim = Math.min(Math.max(Math.floor(limit) || 20, 1), 100);
+    const off = Math.max(Math.floor(offset) || 0, 0);
+    const cutoff = Date.now() - AUTO_VANISH_MS;
+    const rows = this.sql
+      .exec(
+        `SELECT b.* FROM boards_fts f JOIN boards b ON b.key = f.key
+         WHERE boards_fts MATCH ? AND NOT (b.autoVanish = 1 AND b.createdAt < ?)
+         ORDER BY rank LIMIT ? OFFSET ?`,
+        match, cutoff, lim, off
+      )
+      .toArray();
+    return rows.map(rowToBoard);
   }
 }
 
@@ -149,5 +295,6 @@ function rowToBoard(r: Record<string, unknown>): BoardRow {
     createdAt: Number(r.createdAt ?? Date.now()),
     author: r.author == null ? null : String(r.author),
     madeBy: r.madeBy == null ? null : String(r.madeBy),
+    views: Number(r.views ?? 0),
   };
 }

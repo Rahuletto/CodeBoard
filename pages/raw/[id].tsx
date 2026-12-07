@@ -1,5 +1,5 @@
 // NextJS Stuff
-import { useSupabaseClient } from '@supabase/auth-helpers-react';
+import { useSupabaseClient } from '../../utils/supabase-context';
 import { GetServerSidePropsContext } from 'next';
 import router from 'next/router';
 import { useEffect, useState } from 'react';

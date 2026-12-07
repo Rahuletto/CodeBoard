@@ -18,7 +18,7 @@ import { Languages } from '../../utils/types/languages';
 import { FetchResponse } from '../api/fetch';
 
 // Database
-import { useSupabaseClient } from '@supabase/auth-helpers-react';
+import { useSupabaseClient } from '../../utils/supabase-context';
 
 // Skeleton
 import Skeleton from 'react-loading-skeleton';

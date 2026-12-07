@@ -4,8 +4,8 @@ import { useRouter } from 'next/router';
 import React, { useLayoutEffect, useState } from 'react';
 
 // Auth and Database
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
-import { useSession, useSupabaseClient } from '@supabase/auth-helpers-react';
+import { createServerSupabaseClient } from '../utils/supabase-server';
+import { useSession, useSupabaseClient } from '../utils/supabase-context';
 
 // Styles
 import styles from '../styles/Account.module.css';
@@ -250,7 +250,7 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
 }
 
 export const getServerSideProps = async (ctx) => {
-  const supabase = createPagesServerClient(ctx);
+  const supabase = createServerSupabaseClient(ctx);
   const {
     data: { session },
   } = await supabase.auth.getSession();

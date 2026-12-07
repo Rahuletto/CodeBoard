@@ -35,8 +35,8 @@ const GoGitBranch = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Auth and Database
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
-import { useSession, useSupabaseClient } from '@supabase/auth-helpers-react';
+import { createServerSupabaseClient } from '../../utils/supabase-server';
+import { useSession, useSupabaseClient } from '../../utils/supabase-context';
 
 // Our Imports
 import { extensions } from '../../utils/extensions';
@@ -314,14 +314,14 @@ export default function Fork({
     let encryptedFiles: BoardFile[] = [];
 
     if (encrypt) {
-      files.forEach((file) => {
+      for (const file of files) {
         encryptedFiles.push({
           name: file.name,
           language: file.language,
-          value: String(AESEncrypt(file.value)),
-          terminal: String(AESEncrypt(file.terminal || '')),
+          value: await AESEncrypt(file.value),
+          terminal: await AESEncrypt(file.terminal || ''),
         });
-      });
+      }
     } else encryptedFiles = files;
 
     const res = await fetch('/api/boards/create', {
@@ -601,7 +601,7 @@ export default function Fork({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createPagesServerClient(context);
+  const supabase = createServerSupabaseClient(context);
   const board = await sudoFetch(supabase, context.params.id as string);
 
   if (!board)

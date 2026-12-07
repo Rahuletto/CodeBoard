@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs';
-import { getStore } from '../../utils/store';
-import makeid from '../../utils/makeid';
+import { createRouteSupabaseClient } from '../../../utils/supabase-server';
+import { getStore } from '../../../utils/store';
+import makeid from '../../../utils/makeid';
 
 export const config = { runtime: 'edge' };
 
 export default async function POST(req: NextRequest) {
-  const res = NextResponse.next();
-  const supabase = createMiddlewareClient({ req, res });
+  const supabase = createRouteSupabaseClient(req);
   const { data: { session } } = await supabase.auth.getSession();
 
   const body = await req.json();

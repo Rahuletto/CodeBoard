@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getStore } from '../../utils/store';
+import { getStore } from '../../../utils/store';
 
 export const config = { runtime: 'edge' };
 

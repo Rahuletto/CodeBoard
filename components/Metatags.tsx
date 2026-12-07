@@ -10,6 +10,10 @@ interface MetaTagsProps {
 }
 
 const MetaTags: React.FC<MetaTagsProps> = ({ title, description, k, err404, docs }) => {
+  const origin =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://codeboard.marban.workers.dev';
   return (
     <>
       <Head>
@@ -24,7 +28,7 @@ const MetaTags: React.FC<MetaTagsProps> = ({ title, description, k, err404, docs
         />
 
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://codeboard.tech" />
+        <meta property="og:url" content={origin} />
         <meta property="og:title" content={title || 'CodeBoard'} />
         <meta property="og:color" content={err404 ? "#ff5656" : "#a95fd6"} />
         <meta name="theme-color" content={err404 ? "#ff5656" : "#a95fd6"} />
@@ -41,13 +45,13 @@ const MetaTags: React.FC<MetaTagsProps> = ({ title, description, k, err404, docs
             docs
               ? '/docs-og.png'
               : k
-              ? `https://codeboard.tech/api/og?title=${title}&desc=${description}&key=${k}`
+              ? `${origin}/api/og?title=${title}&desc=${description}&key=${k}`
               : '/home-og.png'
           }
         />
 
         <meta property="twitter:card" content="summary_large_image" />
-        <meta property="twitter:url" content="https://codeboard.tech" />
+        <meta property="twitter:url" content={origin} />
         <meta property="twitter:title" content={title || 'CodeBoard'} />
         <meta
           property="twitter:image"
@@ -55,7 +59,7 @@ const MetaTags: React.FC<MetaTagsProps> = ({ title, description, k, err404, docs
             err404
               ? '/err-og.png'
               : k
-              ? `https://codeboard.tech/api/og?title=${title}&desc=${description}&key=${k}`
+              ? `${origin}/api/og?title=${title}&desc=${description}&key=${k}`
               : '/home-og.png'
           }
         />

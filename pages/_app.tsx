@@ -25,8 +25,8 @@ const mono = JetBrains_Mono({
 });
 
 // Auth
-import { createPagesBrowserClient } from '@supabase/auth-helpers-nextjs';
-import { SessionContextProvider } from '@supabase/auth-helpers-react';
+import { getBrowserSupabaseClient } from '../utils/supabase';
+import { SessionContextProvider } from '../utils/supabase-context';
 
 // Styles
 import 'react-cmdk/dist/cmdk.css';
@@ -104,7 +104,7 @@ function MyApp({ Component, pageProps: { ...pageProps } }: AppProps) {
     });
   }, []);
 
-  const [supabaseClient] = useState(() => createPagesBrowserClient());
+  const [supabaseClient] = useState(() => getBrowserSupabaseClient());
 
   return (
     <ErrorBoundary>

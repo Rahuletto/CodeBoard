@@ -3,11 +3,30 @@ import { AESDecrypt } from './aes';
 import { FetchResponse } from '../pages/api/fetch';
 import { getStore } from './store';
 
+// Server-side (SSR) board fetch: read the DO directly and decrypt if needed.
+// Client-side (browser): the DO is unreachable from the browser, so go
+// through /api/fetch (which decrypts when authorized with NEXT_PUBLIC_KEY).
+// The `supabase` argument is kept for call-site compatibility; it is no
+// longer used to read board data (Supabase holds no board rows anymore).
 export async function sudoFetch(
   supabase: any,
   id: string,
   client: boolean = false,
 ): Promise<false | FetchResponse> {
+  if (client) {
+    try {
+      const res = await fetch(`/api/fetch?id=${encodeURIComponent(id)}`, {
+        headers: { authorization: process.env.NEXT_PUBLIC_KEY || '' },
+      });
+      if (!res.ok) return false;
+      const board = (await res.json()) as FetchResponse;
+      if (!board || board.status !== 200) return false;
+      return board;
+    } catch {
+      return false;
+    }
+  }
+
   const store = await getStore();
   let board: Board = await store.getBoard(id);
 
@@ -34,18 +53,19 @@ export async function sudoFetch(
         bot: board?.author?.startsWith('bot') ? true : false,
         madeBy: (board as any).madeBy,
         createdAt: board.createdAt,
+        views: (board as any).views ?? 0,
         status: 200,
       };
 
       if (board.encrypt) {
-        board.files.forEach((f: any) => {
+        for (const f of board.files as BoardFile[]) {
           decryptedFiles.push({
             name: f.name,
             language: f.language,
-            value: AESDecrypt(f.value),
-            terminal: f.terminal ? AESDecrypt(f?.terminal) : null,
+            value: await AESDecrypt(f.value),
+            terminal: f.terminal ? await AESDecrypt(f.terminal) : null,
           });
-        });
+        }
       } else decryptedFiles = board.files as BoardFile[];
 
       resBoard.files = decryptedFiles;

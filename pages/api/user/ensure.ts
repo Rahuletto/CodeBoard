@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs';
-import { getStore } from '../../utils/store';
-import PBKDF2 from '../../utils/encrypt';
+import { createRouteSupabaseClient } from '../../../utils/supabase-server';
+import { getStore } from '../../../utils/store';
+import PBKDF2 from '../../../utils/encrypt';
 
 function generateUUID() {
   var d = new Date().getTime();
@@ -16,8 +16,7 @@ function generateUUID() {
 export const config = { runtime: 'edge' };
 
 export default async function GET(req: NextRequest) {
-  const res = NextResponse.next();
-  const supabase = createMiddlewareClient({ req, res });
+  const supabase = createRouteSupabaseClient(req);
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return new Response(JSON.stringify({ user: null }), { status: 200, headers: { 'content-type': 'application/json' } });
 

@@ -83,16 +83,18 @@ export default async function GET(req: NextRequest) {
     try {
       let decryptedFiles: BoardFile[] = [];
       if (boardRaw.encrypt) {
-        boardRaw.files.forEach((f: any) => {
+        for (const f of boardRaw.files as BoardFile[]) {
           decryptedFiles.push({
             name: f.name,
             language: f.language,
-            value: AESDecrypt(f.value),
-            terminal: f.terminal ? AESDecrypt(f?.terminal) : null,
+            value: await AESDecrypt(f.value),
+            terminal: f.terminal ? await AESDecrypt(f.terminal) : null,
           });
-        });
+        }
       } else decryptedFiles = boardRaw.files as BoardFile[];
       board.files = decryptedFiles;
+      board.views = (boardRaw as any).views ?? 0;
+      try { await store.incrementView(boardRaw.key); } catch {}
     } catch (err) {
       console.warn(err);
       return new Response(JSON.stringify({ message: 'Server Error while parsing encrypt files ! Contact the owner', errorCode: 'ENCRPT_ERR', status: 500 }), {

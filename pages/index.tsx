@@ -13,7 +13,7 @@ import styles from '../styles/Index.module.css';
 import { loadLanguage } from '@uiw/codemirror-extensions-langs';
 
 // Auth
-import { useSession, useSupabaseClient } from '@supabase/auth-helpers-react';
+import { useSession, useSupabaseClient } from '../utils/supabase-context';
 
 // Icons from React-Icons-NG (Thanks 💖)
 const LuShieldOff = dynamic<React.ComponentProps<IconType>>(
@@ -50,7 +50,7 @@ import { IconType } from 'react-icons-ng';
 import BoardLoader from '../components/BoardLoader';
 import { formatCode } from '../utils/prettier';
 import { User } from '../utils/types/user';
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
+import { createServerSupabaseClient } from '../utils/supabase-server';
 
 // Lazy loading
 const Header = dynamic(() => import('../components/Header'), { ssr: true });
@@ -329,14 +329,14 @@ export default function Index({ madeBy }: { madeBy: User | null }) {
     let encryptedFiles: BoardFile[] = [];
 
     if (encrypt) {
-      files.forEach((file) => {
+      for (const file of files) {
         encryptedFiles.push({
           name: file.name,
           language: file.language,
-          value: String(AESEncrypt(file.value)),
-          terminal: String(AESEncrypt(file.terminal || '')),
+          value: await AESEncrypt(file.value),
+          terminal: await AESEncrypt(file.terminal || ''),
         });
-      });
+      }
     } else encryptedFiles = files;
 
     const res = await fetch('/api/boards/create', {
@@ -629,7 +629,7 @@ export default function Index({ madeBy }: { madeBy: User | null }) {
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createPagesServerClient(context);
+  const supabase = createServerSupabaseClient(context);
 
   const { data } = await supabase.auth.getUser();
 
@@ -638,7 +638,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
   if (data?.user) {
     const pid = data.user.user_metadata?.provider_id;
     if (pid) {
-      const { getStore } = await import('../../utils/store');
+      const { getStore } = await import('../utils/store');
       const store = await getStore();
       const user = await store.getUserById(pid);
       if (user) madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };

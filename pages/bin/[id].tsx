@@ -51,8 +51,8 @@ import { Languages } from '../../utils/types/languages';
 import { FetchResponse } from '../api/fetch';
 
 // Auth
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
-import { useSession } from '@supabase/auth-helpers-react';
+import { createServerSupabaseClient } from '../../utils/supabase-server';
+import { useSession } from '../../utils/supabase-context';
 
 // Skeleton
 import Skeleton from 'react-loading-skeleton';
@@ -466,7 +466,7 @@ export default function Bin({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createPagesServerClient(context);
+  const supabase = createServerSupabaseClient(context);
   const board = await sudoFetch(supabase, context.params.id as string);
   if (!board)
     return {
