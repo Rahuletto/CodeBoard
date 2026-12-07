@@ -3,14 +3,15 @@
 // Same key model as the original app: a single shared passphrase from
 // NEXT_PUBLIC_ENCRPT (decrypt falls back to NEXT_PUBLIC_KEY, as before).
 // New ciphertexts use AES-256-GCM (WebCrypto, available in browsers and
-// Workers) with a PBKDF2-SHA256 derived key (600k iterations, random
-// per-message salt + IV). Format: "CBG1:" + base64(salt|iv|ciphertext+tag).
+// Workers) with a PBKDF2-SHA256 derived key (100k iterations — the workerd
+// WebCrypto ceiling; it rejects higher counts — random per-message salt +
+// IV). Format: "CBG1:" + base64(salt|iv|ciphertext+tag).
 // Legacy CryptoJS OpenSSL-salted ciphertexts (written by the original app)
 // are still readable as a fallback so pre-migration boards keep working.
 import CryptoJS from 'crypto-js';
 
 const PREFIX = 'CBG1:';
-const PBKDF2_ITERATIONS = 600_000;
+const PBKDF2_ITERATIONS = 100_000; // workerd max (see header comment)
 
 const keyCache = new Map<string, Promise<CryptoKey>>();
 
