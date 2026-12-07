@@ -73,10 +73,8 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
   }
 
   async function deleteBoard(b) {
-    const { error } = await supabase.from('Boards').delete().eq('key', b);
-
-    if (!error) router.reload();
-    else console.error(error);
+    const res = await fetch(`/api/boards/delete?key=${b}`, { method: 'DELETE' });
+    if (res.ok) router.reload();
   }
 
   async function regenerate() {
@@ -252,53 +250,23 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
 }
 
 export const getServerSideProps = async (ctx) => {
-  // Create authenticated Supabase Client
   const supabase = createPagesServerClient(ctx);
-  // Check if we have a session
   const {
     data: { session },
   } = await supabase.auth.getSession();
 
   if (!session)
-    return {
-      redirect: {
-        destination: '/auth/signin',
-        permanent: false,
-      },
-    };
+    return { redirect: { destination: '/auth/signin', permanent: false } };
 
-  const { data: user }: { data: User } = await supabase
-    .from('Users')
-    .select()
-    .eq('id', session?.user?.user_metadata?.provider_id)
-    .limit(1)
-    .single();
-
+  const pid = session?.user?.user_metadata?.provider_id;
+  const { getStore } = await import('../utils/store');
+  const store = await getStore();
+  const user = pid ? await store.getUserById(pid) : null;
   if (!user)
-    return {
-      redirect: {
-        destination: '/auth/signin',
-        permanent: false,
-      },
-    };
+    return { redirect: { destination: '/auth/signin', permanent: false } };
 
-  const {
-    data: boards,
-  }: { data: { key: string; name: string; description: string }[] } =
-    await supabase
-      .from('Boards')
-      .select('key, name, description')
-      .eq('author', session?.user?.user_metadata?.provider_id);
-
-  const {
-    data: apiBds,
-  }: {
-    data: { key: string; name: string; description: string }[];
-    error: PostgrestError;
-  } = await supabase
-    .from('Boards')
-    .select()
-    .eq('madeBy', session?.user?.user_metadata?.provider_id);
+  const boards = await store.listBoardsByAuthor(pid);
+  const apiBds = await store.listBoardsByMadeBy(pid);
 
   return {
     props: {

@@ -479,13 +479,10 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
   let madeBy = null;
 
   if (board && board.author && board.author !== 'bot') {
-    const { data: user } = await supabase
-      .from('Users')
-      .select('id, name, image, verified, bug')
-      .eq('id', board.author)
-      .limit(1)
-      .single();
-    if (user) madeBy = user;
+    const { getStore } = await import('../../utils/store');
+    const store = await getStore();
+    const user = await store.getUserById(board.author);
+    if (user) madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
   }
 
   return { props: { id: context.params.id, board: board, madeBy: madeBy } };

@@ -339,20 +339,26 @@ export default function Index({ madeBy }: { madeBy: User | null }) {
       });
     } else encryptedFiles = files;
 
-    const { error } = await supabase.from('Boards').insert({
-      name: title || 'Untitled',
-      description: description || 'No Description',
-      files: encryptedFiles,
-      key: keyId,
-      autoVanish: vanish,
-      encrypt: encrypt,
-      createdAt: Date.now(),
-      author: session ? session?.user?.user_metadata?.provider_id : null,
+    const res = await fetch('/api/boards/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: title || 'Untitled',
+        description: description || 'No Description',
+        files: encryptedFiles,
+        key: keyId,
+        autoVanish: vanish,
+        encrypt: encrypt,
+        createdAt: Date.now(),
+        author: session ? session?.user?.user_metadata?.provider_id : null,
+        madeBy: session ? session?.user?.user_metadata?.provider_id : null,
+      }),
     });
+    const result = await res.json();
 
     navigator.clipboard.writeText(`${location.origin}/bin/${keyId}`);
 
-    if (error) router.push('/500');
+    if (!res.ok) router.push('/500');
     else router.push(`/bin/${keyId}`);
   };
 
@@ -630,13 +636,13 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
   let madeBy = null;
 
   if (data?.user) {
-    const { data: user } = await supabase
-      .from('Users')
-      .select('id, name, image, verified, bug')
-      .eq('id', data?.user?.id)
-      .limit(1)
-      .single();
-    if (user) madeBy = user;
+    const pid = data.user.user_metadata?.provider_id;
+    if (pid) {
+      const { getStore } = await import('../../utils/store');
+      const store = await getStore();
+      const user = await store.getUserById(pid);
+      if (user) madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+    }
   }
 
   return { props: { madeBy: madeBy } };

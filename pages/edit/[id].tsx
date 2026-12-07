@@ -315,22 +315,23 @@ export default function Edit({
       });
     } else encryptedFiles = files;
 
-    const { error } = await supabase
-      .from('Boards')
-      .update({
+    const res = await fetch('/api/boards/update', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        key: board.key,
         name: title || 'Untitled',
         description: description || 'No Description',
         autoVanish: vanish,
         encrypt: encrypt,
         fork: board.fork,
         files: encryptedFiles,
-        key: board.key,
         createdAt: board.createdAt,
         author: session ? session?.user?.user_metadata?.provider_id : null,
-      })
-      .eq('key', board.key);
+      }),
+    });
 
-    if (error) router.push('/500');
+    if (!res.ok) router.push('/500');
     else router.push(`/bin/${board.key}`);
   };
 
@@ -598,13 +599,13 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
     };
 
   if (data?.user) {
-    const { data: user } = await supabase
-      .from('Users')
-      .select('id, name, image, verified, bug')
-      .eq('id', data?.user?.id)
-      .limit(1)
-      .single();
-    if (user) madeBy = user;
+    const pid = data.user.user_metadata?.provider_id;
+    if (pid) {
+      const { getStore } = await import('../../utils/store');
+      const store = await getStore();
+      const user = await store.getUserById(pid);
+      if (user) madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+    }
   }
   return { props: { board: board, madeBy: madeBy } };
 }
