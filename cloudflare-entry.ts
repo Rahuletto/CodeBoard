@@ -31,7 +31,7 @@ export default {
     try {
       const g = globalThis as { process?: { env?: Record<string, unknown> } };
       if (!g.process) g.process = { env: {} };
-      g.process.env = { ...(g.process.env || {}), ...env };
+      g.process.env = { ...g.process.env, ...env };
     } catch {}
     const handler = appHandler as unknown as
       | ((req: Request, env: unknown, ctx: unknown) => Promise<Response>)

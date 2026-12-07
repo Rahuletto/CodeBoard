@@ -1,16 +1,14 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import makeid from '../../utils/makeid';
 import { getStore } from '../../utils/store';
 import { BoardFile } from '../../utils/types/board';
 import { LanguagesArray } from '../../utils/types/languages';
-import { User } from '../../utils/types/user';
 
 type SaveRequestBody = { name: string; description: string; files: BoardFile[]; };
 
 export const config = { runtime: 'edge', api: { bodyParser: { sizeLimit: '32kb' } } };
 
 export default async function POST(req: NextRequest) {
-  const res = NextResponse.next();
   try {
     const { searchParams } = new URL(req.url);
     const authorization = req.headers.get('authorization');

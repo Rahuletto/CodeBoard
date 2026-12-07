@@ -30,7 +30,7 @@ const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
 
 // Auth and Database
 import { createServerSupabaseClient } from '../../utils/supabase-server';
-import { useSession, useSupabaseClient } from '../../utils/supabase-context';
+import { useSession } from '../../utils/supabase-context';
 
 // Our Imports
 import { extensions } from '../../utils/extensions';
@@ -107,7 +107,6 @@ export default function Edit({
 
   const router = useRouter();
   const session = useSession();
-  const supabase = useSupabaseClient();
 
   // ---------------------------------
   // ---------- S T A T E S ----------

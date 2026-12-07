@@ -13,7 +13,7 @@ import styles from '../styles/Index.module.css';
 import { loadLanguage } from '@uiw/codemirror-extensions-langs';
 
 // Auth
-import { useSession, useSupabaseClient } from '../utils/supabase-context';
+import { useSession } from '../utils/supabase-context';
 
 // Icons from React-Icons-NG (Thanks 💖)
 const LuShieldOff = dynamic<React.ComponentProps<IconType>>(
@@ -85,7 +85,6 @@ const Save = dynamic(() => import('../components/Save'), {
 export default function Index({ madeBy }: { madeBy: User | null }) {
   const router = useRouter();
   const session = useSession();
-  const supabase = useSupabaseClient();
 
   // ---------------------------------
   // ---------- S T A T E S ----------
@@ -354,7 +353,7 @@ export default function Index({ madeBy }: { madeBy: User | null }) {
         madeBy: session ? session?.user?.user_metadata?.provider_id : null,
       }),
     });
-    const result = await res.json();
+    await res.json();
 
     navigator.clipboard.writeText(`${location.origin}/bin/${keyId}`);
 

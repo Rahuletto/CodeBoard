@@ -1,8 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { AESDecrypt } from '../../utils/aes';
 import { getStore } from '../../utils/store';
 import { Board, BoardFile } from '../../utils/types/board';
-import { User } from '../../utils/types/user';
 
 export type FetchResponse = {
   name: string;
@@ -21,7 +20,6 @@ export type FetchResponse = {
 export const config = { runtime: 'edge' };
 
 export default async function GET(req: NextRequest) {
-  const res = NextResponse.next();
 
   if (req.method != 'GET')
     return new Response(JSON.stringify({ message: 'Invaid Method ! EXPECTED: GET method.', status: 405 }), {

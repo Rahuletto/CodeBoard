@@ -1,10 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getStore } from '../../utils/store';
 
 export const config = { runtime: 'edge' };
 
 export default async function FETCH(req: NextRequest) {
-  const res = NextResponse.next();
   if (req.method != 'GET')
     return new Response(JSON.stringify({ message: 'Invaid Method ! EXPECTED: GET method.', status: 405 }), { status: 405, headers: { 'content-type': 'application/json' } });
 

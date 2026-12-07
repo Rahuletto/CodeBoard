@@ -30,10 +30,8 @@ const Md2RobotExcited = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Our imports
-import { PostgrestError } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { IconType } from 'react-icons-ng';
-import { User } from '../utils/types/user';
 import { HiCheckBadge } from 'react-icons-ng/hi';
 
 // Lazy loading
