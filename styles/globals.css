@@ -425,6 +425,8 @@ button:active {
 
 .codeWrapper {
   height: 88vh;
+  display: flex;
+  flex-direction: column;
   transition: 0.2s cubic-bezier(0.51, 0.69, 0.46, 0.96);
   overflow: hidden;
   background: var(--background-light);
@@ -438,6 +440,7 @@ button:active {
 }
 
 .file-holder {
+  flex: 0 0 auto;
   z-index: 5;
   transition: 0.2s cubic-bezier(0.51, 0.69, 0.46, 0.96);
   padding: 10px;
@@ -447,7 +450,9 @@ button:active {
 }
 
 .allotment-module_splitView__L-yRc {
-  height: 77vh !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
 }
 
 button {

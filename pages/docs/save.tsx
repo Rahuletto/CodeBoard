@@ -148,7 +148,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={code}
                 readOnly={true}
-                language={code == cURL ? langs.shell() : langs.javascript()}
+                language={code == cURL ? langs.bash() : langs.js()}
                 theme={theme}
               />
             </div>
