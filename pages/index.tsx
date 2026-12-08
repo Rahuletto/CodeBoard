@@ -13,7 +13,7 @@ import styles from '../styles/Index.module.css';
 import { loadLanguage } from '@uiw/codemirror-extensions-langs';
 
 // Auth
-import { useSession, useSupabaseClient } from '@supabase/auth-helpers-react';
+import { useSession } from '../utils/supabase-context';
 
 // Icons from React-Icons-NG (Thanks 💖)
 const LuShieldOff = dynamic<React.ComponentProps<IconType>>(
@@ -35,6 +35,7 @@ const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
 
 // Our Imports
 import { AESEncrypt } from '../utils/aes';
+import { createdBoardKey, createdBoardUrl } from '../utils/board-create';
 import { extensions } from '../utils/extensions';
 import makeid from '../utils/makeid';
 import { BoardFile } from '../utils/types/board';
@@ -50,7 +51,12 @@ import { IconType } from 'react-icons-ng';
 import BoardLoader from '../components/BoardLoader';
 import { formatCode } from '../utils/prettier';
 import { User } from '../utils/types/user';
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
+import {
+  createServerSupabaseClient,
+  identityFromVerifiedUser,
+  identitySubjects,
+} from '../utils/supabase-server';
+import { primarySubject } from '../utils/ownership';
 
 // Lazy loading
 const Header = dynamic(() => import('../components/Header'), { ssr: true });
@@ -82,10 +88,15 @@ const Save = dynamic(() => import('../components/Save'), {
   ssr: false,
 });
 
-export default function Index({ madeBy }: { madeBy: User | null }) {
+export default function Index({
+  madeBy,
+  subjects,
+}: {
+  madeBy: User | null;
+  subjects: string[];
+}) {
   const router = useRouter();
   const session = useSession();
-  const supabase = useSupabaseClient();
 
   // ---------------------------------
   // ---------- S T A T E S ----------
@@ -329,31 +340,45 @@ export default function Index({ madeBy }: { madeBy: User | null }) {
     let encryptedFiles: BoardFile[] = [];
 
     if (encrypt) {
-      files.forEach((file) => {
+      for (const file of files) {
         encryptedFiles.push({
           name: file.name,
           language: file.language,
-          value: String(AESEncrypt(file.value)),
-          terminal: String(AESEncrypt(file.terminal || '')),
+          value: await AESEncrypt(file.value),
+          terminal: await AESEncrypt(file.terminal || ''),
         });
-      });
+      }
     } else encryptedFiles = files;
 
-    const { error } = await supabase.from('Boards').insert({
-      name: title || 'Untitled',
-      description: description || 'No Description',
-      files: encryptedFiles,
-      key: keyId,
-      autoVanish: vanish,
-      encrypt: encrypt,
-      createdAt: Date.now(),
-      author: session ? session?.user?.user_metadata?.provider_id : null,
+    const res = await fetch('/api/boards/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: title || 'Untitled',
+        description: description || 'No Description',
+        files: encryptedFiles,
+        key: keyId,
+        autoVanish: vanish,
+        encrypt: encrypt,
+        createdAt: Date.now(),
+        // Attribution only: /api/boards/create re-derives the owner from its
+        // verified identity and ignores these client fields.
+        author: primarySubject(subjects),
+        madeBy: primarySubject(subjects),
+      }),
     });
+    const created = await res.json();
+    // The server generates the canonical key; the locally generated keyId sent
+    // in the request is deliberately ignored by /api/boards/create.
+    const boardKey = createdBoardKey(created);
+    if (!res.ok || !boardKey) {
+      router.push('/500');
+      return;
+    }
 
-    navigator.clipboard.writeText(`${location.origin}/bin/${keyId}`);
-
-    if (error) router.push('/500');
-    else router.push(`/bin/${keyId}`);
+    const boardUrl = createdBoardUrl(created, location.origin);
+    if (boardUrl) navigator.clipboard.writeText(boardUrl);
+    router.push(`/bin/${boardKey}`);
   };
 
   // Find if its File ------------------------------------------------
@@ -623,21 +648,26 @@ export default function Index({ madeBy }: { madeBy: User | null }) {
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createPagesServerClient(context);
+  const supabase = createServerSupabaseClient(context);
 
   const { data } = await supabase.auth.getUser();
 
-  let madeBy = null;
+  const subjects = data?.user
+    ? identitySubjects(identityFromVerifiedUser(data.user))
+    : [];
 
-  if (data?.user) {
-    const { data: user } = await supabase
-      .from('Users')
-      .select('id, name, image, verified, bug')
-      .eq('id', data?.user?.id)
-      .limit(1)
-      .single();
-    if (user) madeBy = user;
+  let madeBy = null;
+  {
+    const { getStore } = await import('../utils/store');
+    const store = await getStore();
+    for (const subject of subjects) {
+      const user = await store.getUserById(subject);
+      if (user) {
+        madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+        break;
+      }
+    }
   }
 
-  return { props: { madeBy: madeBy } };
+  return { props: { madeBy: madeBy, subjects } };
 }

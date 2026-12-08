@@ -11,8 +11,8 @@ const FaGithub = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Auth
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
-import { useSupabaseClient } from '@supabase/auth-helpers-react';
+import { createServerSupabaseClient } from '../../utils/supabase-server';
+import { useSupabaseClient } from '../../utils/supabase-context';
 import { IconType } from 'react-icons-ng';
 
 // Lazy loading
@@ -77,14 +77,14 @@ export default function SignIn() {
 }
 
 export const getServerSideProps = async (ctx) => {
-  // Create authenticated Supabase Client
-  const supabase = createPagesServerClient(ctx);
-  // Check if we have a session
+  // getUser() revalidates the token with Supabase Auth; getSession() would
+  // trust an unverified cookie and is never used in server code.
+  const supabase = createServerSupabaseClient(ctx);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (session)
+  if (user)
     return {
       redirect: {
         destination: '/account',

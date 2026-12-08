@@ -1,0 +1,16 @@
+# Names only — copy to .dev.vars (0600, gitignored) or set as Worker secrets.
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_KEY=
+NEXT_PUBLIC_ENCRPT=
+SALT=
+
+# Optional Worker variables (do not commit values)
+CANONICAL_ORIGIN=
+ALLOWED_ORIGINS=
+MIGRATION_ADMIN_TOKEN=
+
+# Used only by scripts/migrate-supabase-to-do.ts (local environment)
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+WORKER_URL=

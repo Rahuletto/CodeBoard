@@ -51,8 +51,12 @@ import { Languages } from '../../utils/types/languages';
 import { FetchResponse } from '../api/fetch';
 
 // Auth
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
-import { useSession } from '@supabase/auth-helpers-react';
+import {
+  createServerSupabaseClient,
+  identityFromVerifiedUser,
+  identitySubjects,
+} from '../../utils/supabase-server';
+import { subjectsOwnBoard } from '../../utils/ownership';
 
 // Skeleton
 import Skeleton from 'react-loading-skeleton';
@@ -84,6 +88,7 @@ export default function Bin({
   id,
   board,
   madeBy,
+  subjects,
 }: {
   id: string;
   board: FetchResponse;
@@ -94,6 +99,7 @@ export default function Bin({
     image: string;
     bug: boolean;
   } | null;
+  subjects: string[];
 }) {
   const { show } = useContextMenu({
     id: 'input',
@@ -106,7 +112,9 @@ export default function Bin({
   }
   
   const router = useRouter();
-  const session = useSession();
+  // Ownership comes from the SSR-verified subject set, never from the
+  // browser session's user-editable user_metadata.
+  const isOwner = subjectsOwnBoard(subjects, board);
 
   // Mobile ---------------------------------
   const [metadata, setMetadata] = useState(false);
@@ -178,12 +186,7 @@ export default function Bin({
 
       <main className={generalStyles.main}>
         <Header theme={theme} setTheme={setTheme} />
-        {!session ||
-        (board &&
-          session &&
-          session?.user?.user_metadata?.provider_id !== board.author) ? (
-          <Warning />
-        ) : null}
+        {!isOwner ? <Warning /> : null}
 
         <div className={[generalStyles.grid, 'grid'].join(' ')}>
           <InfoButton metadata={metadata} setMetadata={setMetadata} />
@@ -314,16 +317,12 @@ export default function Bin({
                 ) : null}
               </form>
             </div>
-            {board &&
-            session &&
-            session?.user?.user_metadata?.provider_id == board.author ? (
+            {board && isOwner ? (
               <div className="tooltip">
                 <button
                   className={styles.edit}
                   onClick={() => router.push(`/edit/${id}`)}
-                  disabled={
-                    session?.user?.user_metadata?.provider_id != board.author
-                  }
+                  disabled={!isOwner}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -466,7 +465,7 @@ export default function Bin({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createPagesServerClient(context);
+  const supabase = createServerSupabaseClient(context);
   const board = await sudoFetch(supabase, context.params.id as string);
   if (!board)
     return {
@@ -476,17 +475,31 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
       },
     };
 
-  let madeBy = null;
+  // Verified viewer subjects are passed to the browser so the owner warning
+  // and Edit button agree with the server-side ownership checks.
+  const { data } = await supabase.auth.getUser();
+  const subjects = data?.user
+    ? identitySubjects(identityFromVerifiedUser(data.user))
+    : [];
 
+  let madeBy = null;
   if (board && board.author && board.author !== 'bot') {
-    const { data: user } = await supabase
-      .from('Users')
-      .select('id, name, image, verified, bug')
-      .eq('id', board.author)
-      .limit(1)
-      .single();
-    if (user) madeBy = user;
+    const { getStore } = await import('../../utils/store');
+    const store = await getStore();
+    // New boards are keyed by the immutable UUID; legacy ones by provider id.
+    const authorIds = [board.author, board.madeBy].filter(
+      (value): value is string => typeof value === 'string' && value.length > 0,
+    );
+    for (const authorId of new Set(authorIds)) {
+      const user = await store.getUserById(authorId);
+      if (user) {
+        madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+        break;
+      }
+    }
   }
 
-  return { props: { id: context.params.id, board: board, madeBy: madeBy } };
+  return {
+    props: { id: context.params.id, board: board, madeBy: madeBy, subjects },
+  };
 }

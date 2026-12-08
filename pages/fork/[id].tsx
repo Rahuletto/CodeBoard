@@ -35,10 +35,16 @@ const GoGitBranch = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Auth and Database
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
-import { useSession, useSupabaseClient } from '@supabase/auth-helpers-react';
+import {
+  createServerSupabaseClient,
+  identityFromVerifiedUser,
+  identitySubjects,
+} from '../../utils/supabase-server';
+import { primarySubject } from '../../utils/ownership';
+import { useSession } from '../../utils/supabase-context';
 
 // Our Imports
+import { createdBoardKey } from '../../utils/board-create';
 import { extensions } from '../../utils/extensions';
 import { BoardFile } from '../../utils/types/board';
 
@@ -98,9 +104,11 @@ const Save = dynamic(() => import('../../components/Save'), {
 export default function Fork({
   board,
   madeBy,
+  subjects,
 }: {
   board: FetchResponse;
   madeBy: User;
+  subjects: string[];
 }) {
   const { show } = useContextMenu({
     id: 'input',
@@ -114,7 +122,6 @@ export default function Fork({
 
   const router = useRouter();
   const session = useSession();
-  const supabase = useSupabaseClient();
 
   // ---------------------------------
   // ---------- S T A T E S ----------
@@ -314,30 +321,40 @@ export default function Fork({
     let encryptedFiles: BoardFile[] = [];
 
     if (encrypt) {
-      files.forEach((file) => {
+      for (const file of files) {
         encryptedFiles.push({
           name: file.name,
           language: file.language,
-          value: String(AESEncrypt(file.value)),
-          terminal: String(AESEncrypt(file.terminal || '')),
+          value: await AESEncrypt(file.value),
+          terminal: await AESEncrypt(file.terminal || ''),
         });
-      });
+      }
     } else encryptedFiles = files;
 
-    const { error } = await supabase.from('Boards').insert({
-      name: title || 'Untitled',
-      description: description || 'No Description',
-      autoVanish: vanish,
-      encrypt: encrypt,
-      fork: { status: true, key: board.key, name: board.name },
-      files: encryptedFiles,
-      key: keyId,
-      createdAt: Date.now(),
-      author: session ? session?.user?.user_metadata?.provider_id : null,
+    const res = await fetch('/api/boards/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: title || 'Untitled',
+        description: description || 'No Description',
+        autoVanish: vanish,
+        encrypt: encrypt,
+        fork: { status: true, key: board.key, name: board.name },
+        files: encryptedFiles,
+        key: keyId,
+        createdAt: Date.now(),
+        // Attribution only; the server ignores these fields and re-derives
+        // ownership from its verified Supabase identity.
+        author: primarySubject(subjects),
+        madeBy: primarySubject(subjects),
+      }),
     });
 
-    if (error) router.push('/500');
-    else router.push(`/bin/${keyId}`);
+    const created = await res.json().catch(() => null);
+    // Navigate with the key the server actually stored the board under.
+    const boardKey = createdBoardKey(created);
+    if (!res.ok || !boardKey) router.push('/500');
+    else router.push(`/bin/${boardKey}`);
   };
 
   // Find if its File ---------------------------------
@@ -596,7 +613,7 @@ export default function Fork({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createPagesServerClient(context);
+  const supabase = createServerSupabaseClient(context);
   const board = await sudoFetch(supabase, context.params.id as string);
 
   if (!board)
@@ -608,17 +625,22 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
     };
 
   const { data } = await supabase.auth.getUser();
+  const subjects = data?.user
+    ? identitySubjects(identityFromVerifiedUser(data.user))
+    : [];
 
   let madeBy = null;
-  if (data?.user) {
-    const { data: user } = await supabase
-      .from('Users')
-      .select('id, name, image, verified, bug')
-      .eq('id', data?.user?.id)
-      .limit(1)
-      .single();
-    if (user) madeBy = user;
+  {
+    const { getStore } = await import('../../utils/store');
+    const store = await getStore();
+    for (const subject of subjects) {
+      const user = await store.getUserById(subject);
+      if (user) {
+        madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+        break;
+      }
+    }
   }
 
-  return { props: { board: board, madeBy: madeBy } };
+  return { props: { board: board, madeBy: madeBy, subjects } };
 }

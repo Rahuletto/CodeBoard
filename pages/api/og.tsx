@@ -1,29 +1,45 @@
 import { ImageResponse } from '@vercel/og';
 import { NextRequest } from 'next/server';
+import { canonicalOrigin } from '../../utils/canonical-origin';
 
 // Edge config
 export const config = {
   runtime: 'edge',
 };
 
-const medium = fetch(
-  new URL('../../assets/DMSans-Medium.ttf', import.meta.url)
-).then((res) => res.arrayBuffer());
+// Fonts load lazily inside the handler: workerd rejects fetch() at module
+// top-level (global scope), unlike the Vercel edge runtime did.
+let fontsPromise: Promise<{
+  mediumData: ArrayBuffer;
+  boldData: ArrayBuffer;
+  monoData: ArrayBuffer;
+}> | null = null;
 
-const bold = fetch(
-  new URL('../../assets/DMSans-Bold.ttf', import.meta.url)
-).then((res) => res.arrayBuffer());
-
-const mono = fetch(
-  new URL('../../assets/JetBrainsMono-SemiBold.ttf', import.meta.url)
-).then((res) => res.arrayBuffer());
+function loadFonts() {
+  if (!fontsPromise) {
+    fontsPromise = (async () => {
+      const [mediumData, boldData, monoData] = await Promise.all([
+        fetch(new URL('../../assets/DMSans-Medium.ttf', import.meta.url)).then((res) =>
+          res.arrayBuffer(),
+        ),
+        fetch(new URL('../../assets/DMSans-Bold.ttf', import.meta.url)).then((res) =>
+          res.arrayBuffer(),
+        ),
+        fetch(new URL('../../assets/JetBrainsMono-SemiBold.ttf', import.meta.url)).then((res) =>
+          res.arrayBuffer(),
+        ),
+      ]);
+      return { mediumData, boldData, monoData };
+    })();
+  }
+  return fontsPromise;
+}
 
 export default async function GET(request: NextRequest) {
-  const mediumData = await medium;
-  const boldData = await bold;
-  const monoData = await mono;
+  const { mediumData, boldData, monoData } = await loadFonts();
 
   const { searchParams } = new URL(request.url);
+  const originHost = new URL(canonicalOrigin(request)).host;
 
   // ?title=<title>
   const hasTitle = searchParams.has('title');
@@ -118,7 +134,7 @@ export default async function GET(request: NextRequest) {
               fontSize: 36,
               fontFamily: '"DM Sans Bold"',
             }}>
-            codeboard.tech
+            {originHost}
           </h3>
           <svg
             style={{ position: 'absolute', left: 770 }}

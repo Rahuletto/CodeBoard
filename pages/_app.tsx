@@ -1,5 +1,4 @@
 // NextJS Stuff
-import { Analytics } from '@vercel/analytics/react';
 import type { AppProps } from 'next/app';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -25,8 +24,8 @@ const mono = JetBrains_Mono({
 });
 
 // Auth
-import { createPagesBrowserClient } from '@supabase/auth-helpers-nextjs';
-import { SessionContextProvider } from '@supabase/auth-helpers-react';
+import { getBrowserSupabaseClient } from '../utils/supabase';
+import { SessionContextProvider } from '../utils/supabase-context';
 
 // Styles
 import 'react-cmdk/dist/cmdk.css';
@@ -104,7 +103,7 @@ function MyApp({ Component, pageProps: { ...pageProps } }: AppProps) {
     });
   }, []);
 
-  const [supabaseClient] = useState(() => createPagesBrowserClient());
+  const [supabaseClient] = useState(() => getBrowserSupabaseClient());
 
   return (
     <ErrorBoundary>
@@ -122,7 +121,6 @@ function MyApp({ Component, pageProps: { ...pageProps } }: AppProps) {
         </style>
         <InputMenu />
         <Component className={dm.variable} {...pageProps} />
-        <Analytics />
       </SessionContextProvider>
     </ErrorBoundary>
   );
@@ -145,6 +143,7 @@ class ErrorBoundary extends React.Component {
   }
   render() {
     if (this.state.hasError) {
+      return (
       <div
         style={{ zIndex: '2000' }}
         className={[styles.dropzone, styles.backdrop, 'droppy'].join(' ')}>
@@ -161,7 +160,8 @@ class ErrorBoundary extends React.Component {
             owner.
           </p>
         </div>
-      </div>;
+      </div>
+      );
     }
 
     //@ts-ignore

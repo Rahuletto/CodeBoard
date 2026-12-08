@@ -4,8 +4,12 @@ import { useRouter } from 'next/router';
 import React, { useLayoutEffect, useState } from 'react';
 
 // Auth and Database
-import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
-import { useSession, useSupabaseClient } from '@supabase/auth-helpers-react';
+import {
+  createServerSupabaseClient,
+  identityFromVerifiedUser,
+  identitySubjects,
+} from '../utils/supabase-server';
+import { useSession, useSupabaseClient } from '../utils/supabase-context';
 
 // Styles
 import styles from '../styles/Account.module.css';
@@ -30,10 +34,8 @@ const Md2RobotExcited = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Our imports
-import { PostgrestError } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { IconType } from 'react-icons-ng';
-import { User } from '../utils/types/user';
 import { HiCheckBadge } from 'react-icons-ng/hi';
 
 // Lazy loading
@@ -73,10 +75,8 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
   }
 
   async function deleteBoard(b) {
-    const { error } = await supabase.from('Boards').delete().eq('key', b);
-
-    if (!error) router.reload();
-    else console.error(error);
+    const res = await fetch(`/api/boards/delete?key=${b}`, { method: 'DELETE' });
+    if (res.ok) router.reload();
   }
 
   async function regenerate() {
@@ -88,7 +88,7 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
           Authorization: api,
         },
       });
-      const result = await response.json();
+      const result = (await response.json()) as { regen?: boolean; apiKey?: string };
 
       if (result.regen) {
         setApiKey(result.apiKey);
@@ -252,63 +252,62 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
 }
 
 export const getServerSideProps = async (ctx) => {
-  // Create authenticated Supabase Client
-  const supabase = createPagesServerClient(ctx);
-  // Check if we have a session
+  // Verified identity only: getUser() calls Supabase Auth, unlike the
+  // unverified cookie decode performed by getSession().
+  const supabase = createServerSupabaseClient(ctx);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user: authUser },
+  } = await supabase.auth.getUser();
 
-  if (!session)
-    return {
-      redirect: {
-        destination: '/auth/signin',
-        permanent: false,
-      },
-    };
+  if (!authUser)
+    return { redirect: { destination: '/auth/signin', permanent: false } };
 
-  const { data: user }: { data: User } = await supabase
-    .from('Users')
-    .select()
-    .eq('id', session?.user?.user_metadata?.provider_id)
-    .limit(1)
-    .single();
-
+  const metadata = (authUser.user_metadata ?? {}) as Record<string, unknown>;
+  // Immutable auth identity: user_metadata.provider_id is user-editable.
+  // Attested provider ids from user.identities only cover legacy board rows.
+  const identity = identityFromVerifiedUser(authUser);
+  const subjects = identitySubjects(identity);
+  const { getStore } = await import('../utils/store');
+  const store = await getStore();
+  let user = null;
+  for (const subject of subjects) {
+    const found = await store.getUserById(subject);
+    if (found) {
+      user = found;
+      break;
+    }
+  }
   if (!user)
-    return {
-      redirect: {
-        destination: '/auth/signin',
-        permanent: false,
-      },
-    };
+    return { redirect: { destination: '/auth/signin', permanent: false } };
 
-  const {
-    data: boards,
-  }: { data: { key: string; name: string; description: string }[] } =
-    await supabase
-      .from('Boards')
-      .select('key, name, description')
-      .eq('author', session?.user?.user_metadata?.provider_id);
-
-  const {
-    data: apiBds,
-  }: {
-    data: { key: string; name: string; description: string }[];
-    error: PostgrestError;
-  } = await supabase
-    .from('Boards')
-    .select()
-    .eq('madeBy', session?.user?.user_metadata?.provider_id);
+  const boards: any[] = [];
+  const apiBds: any[] = [];
+  const seenBoards = new Set<string>();
+  const seenApi = new Set<string>();
+  for (const subject of subjects) {
+    for (const board of await store.listBoardsByAuthor(subject, 100)) {
+      if (!seenBoards.has(String(board.key))) {
+        seenBoards.add(String(board.key));
+        boards.push(board);
+      }
+    }
+    for (const board of await store.listBoardsByMadeBy(subject, 100)) {
+      if (!seenApi.has(String(board.key))) {
+        seenApi.add(String(board.key));
+        apiBds.push(board);
+      }
+    }
+  }
 
   return {
     props: {
       bds: boards ?? [],
       apiBds: apiBds ?? [],
-      id: user?.id ?? '',
-      api: user?.apiKey ?? '',
-      verified: user?.verified ?? false,
-      github: session?.user
-        ? 'https://github.com/' + session.user.user_metadata.user_name
+      id: user.id ?? '',
+      api: user.apiKey ?? '',
+      verified: user.verified ?? false,
+      github: metadata.user_name
+        ? 'https://github.com/' + String(metadata.user_name)
         : '',
     },
   };

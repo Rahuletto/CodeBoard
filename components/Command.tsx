@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import CommandPalette, { filterItems, getItemIndex } from "react-cmdk";
+import cmdkModule from "react-cmdk";
+// react-cmdk is CJS (__esModule + exports.default); in the vinext client
+// bundle the default import can resolve to the whole exports object, which
+// React rejects as an element type ("got: object"). Resolve defensively.
+const CommandPalette: any = (cmdkModule as any)?.default ?? cmdkModule;
+const { filterItems, getItemIndex }: any = cmdkModule as any;
 
 import { BiFile, BiRefresh } from "react-icons-ng/bi";
 import { FaUserAlt } from "react-icons-ng/fa";
