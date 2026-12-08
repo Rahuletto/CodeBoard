@@ -78,7 +78,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`npm install @codeboard/api`}
                 readOnly={true}
-                language={langs.shell()}
+                language={langs.bash()}
                 theme={theme}
               />
             </div>
@@ -135,7 +135,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`const { CodeBoard } = require("@codeboard/api");\n\nconst board = new CodeBoard("API_KEY");`}
                 readOnly={true}
-                language={langs.javascript()}
+                language={langs.js()}
                 theme={theme}
               />
             </div>
@@ -166,7 +166,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`new CodeBoard(key: string): CodeBoard`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>
@@ -188,7 +188,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`const { CodeBoard } = require("@codeboard/api");\nconst board = new CodeBoard("API_KEY");\n\nawait board.ping();`}
                 readOnly={true}
-                language={langs.javascript()}
+                language={langs.js()}
                 theme={theme}
               />
             </div>
@@ -225,7 +225,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`async ping(): Promise<number>`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>
@@ -250,7 +250,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`const { CodeBoard } = require("@codeboard/api");\nconst board = new CodeBoard("API_KEY");\n\nawait board.teapot();`}
                 readOnly={true}
-                language={langs.javascript()}
+                language={langs.js()}
                 theme={theme}
               />
             </div>
@@ -287,7 +287,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`async teapot(): Promise<"Im a teapot">`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>
@@ -324,7 +324,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`const { CodeBoard } = require("@codeboard/api");\nconst board = new CodeBoard("API_KEY");\n\nawait board.save({\n  name: "BOARD_NAME",\n  description: "BOARD_DESC",\n  files: [\n    {\n      name: "FILE_NAME",\n      language: "FILE_LANGUAGE_IN_FULLNAME",\n      value: "CODE_SNIPPET",\n    },\n  ],\n});`}
                 readOnly={true}
-                language={langs.javascript()}
+                language={langs.js()}
                 theme={theme}
               />
             </div>
@@ -361,7 +361,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`async save(body: SaveBody): Promise<SaveResponse>`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>
@@ -386,7 +386,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`{\r\n  name: string;\r\n  description?: string;\r\n  files: BoardFile[];\r\n}`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>
@@ -411,7 +411,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`{\r\n  message: string;\r\n  board: string;\r\n  status: number;\r\n  created: boolean;\r\n  url: string;\r\n}`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>
@@ -449,7 +449,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`const { CodeBoard } = require("@codeboard/api");\nconst board = new CodeBoard("API_KEY");\n\nawait board.fetch("BOARD_ID");`}
                 readOnly={true}
-                language={langs.javascript()}
+                language={langs.js()}
                 theme={theme}
               />
             </div>
@@ -486,7 +486,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`async fetch(id: string): Promise<FetchBody>`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>
@@ -511,7 +511,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`{\r\n  name: string;\r\n  description: string;\r\n  files: BoardFile[]; // BoardFile type shown below\r\n  url: string;\r\n  key: string;\r\n  createdAt: number;\r\n  encrypt: boolean;\r\n  autoVanish: boolean;\r\n  fork: {\r\n    status: boolean;\r\n    key: string;\r\n    name: string;\r\n  };\r\n  author?: string | null;\r\n  bot: boolean;\r\n  status: number; // HTTP Status Code\r\n}`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>
@@ -536,7 +536,7 @@ const Docs: NextPage = () => {
               <CodeBoard
                 code={`{\r\n  name: string;\r\n  language: string;\r\n  value: string;\r\n}`}
                 readOnly={true}
-                language={langs.typescript()}
+                language={langs.ts()}
                 theme={theme}
               />
             </div>

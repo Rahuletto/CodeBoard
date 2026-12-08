@@ -12,7 +12,9 @@
 
   
 .allotment-module_splitView__L-yRc {
-  height: 69vh !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
 }
 
   .update-lander {
