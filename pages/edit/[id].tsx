@@ -29,7 +29,12 @@ const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Auth and Database
-import { createServerSupabaseClient } from '../../utils/supabase-server';
+import {
+  createServerSupabaseClient,
+  identityFromVerifiedUser,
+  identitySubjects,
+} from '../../utils/supabase-server';
+import { primarySubject, subjectsOwnBoard } from '../../utils/ownership';
 import { useSession } from '../../utils/supabase-context';
 
 // Our Imports
@@ -91,9 +96,11 @@ const Save = dynamic(() => import('../../components/Save'), {
 export default function Edit({
   board,
   madeBy,
+  subjects,
 }: {
   board: FetchResponse;
   madeBy: User | null;
+  subjects: string[];
 }) {
   const { show } = useContextMenu({
     id: 'input',
@@ -326,7 +333,9 @@ export default function Edit({
         fork: board.fork,
         files: encryptedFiles,
         createdAt: board.createdAt,
-        author: session ? session?.user?.user_metadata?.provider_id : null,
+        // Attribution only; the server re-derives ownership from its verified
+        // identity and ignores this field. Never use user_metadata here.
+        author: primarySubject(subjects),
       }),
     });
 
@@ -576,20 +585,23 @@ export default function Edit({
 export async function getServerSideProps(context: GetServerSidePropsContext) {
   const supabase = createServerSupabaseClient(context);
 
+  // getUser() validates the token with Supabase Auth. The subject set is the
+  // immutable auth UUID plus Supabase-attested provider ids; user_metadata is
+  // editable by the caller and is never an ownership subject.
   const { data } = await supabase.auth.getUser();
+  const user = data?.user;
 
-  let madeBy = null;
-
-  if (!data)
+  if (!user)
     return {
       redirect: {
         permanent: false,
         destination: `/bin/${context.params.id as string}`,
       },
     };
+  const subjects = identitySubjects(identityFromVerifiedUser(user));
   const board = await sudoFetch(supabase, context.params.id as string);
 
-  if (!board || board.author != data?.user?.user_metadata?.provider_id)
+  if (!subjectsOwnBoard(subjects, board))
     return {
       redirect: {
         permanent: false,
@@ -597,14 +609,17 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
       },
     };
 
-  if (data?.user) {
-    const pid = data.user.user_metadata?.provider_id;
-    if (pid) {
-      const { getStore } = await import('../../utils/store');
-      const store = await getStore();
-      const user = await store.getUserById(pid);
-      if (user) madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+  let madeBy = null;
+  {
+    const { getStore } = await import('../../utils/store');
+    const store = await getStore();
+    for (const subject of subjects) {
+      const found = await store.getUserById(subject);
+      if (found) {
+        madeBy = { id: found.id, name: found.name, image: found.image, verified: found.verified };
+        break;
+      }
     }
   }
-  return { props: { board: board, madeBy: madeBy } };
+  return { props: { board: board, madeBy: madeBy, subjects } };
 }

@@ -51,7 +51,12 @@ import { IconType } from 'react-icons-ng';
 import BoardLoader from '../components/BoardLoader';
 import { formatCode } from '../utils/prettier';
 import { User } from '../utils/types/user';
-import { createServerSupabaseClient } from '../utils/supabase-server';
+import {
+  createServerSupabaseClient,
+  identityFromVerifiedUser,
+  identitySubjects,
+} from '../utils/supabase-server';
+import { primarySubject } from '../utils/ownership';
 
 // Lazy loading
 const Header = dynamic(() => import('../components/Header'), { ssr: true });
@@ -83,7 +88,13 @@ const Save = dynamic(() => import('../components/Save'), {
   ssr: false,
 });
 
-export default function Index({ madeBy }: { madeBy: User | null }) {
+export default function Index({
+  madeBy,
+  subjects,
+}: {
+  madeBy: User | null;
+  subjects: string[];
+}) {
   const router = useRouter();
   const session = useSession();
 
@@ -350,8 +361,10 @@ export default function Index({ madeBy }: { madeBy: User | null }) {
         autoVanish: vanish,
         encrypt: encrypt,
         createdAt: Date.now(),
-        author: session ? session?.user?.user_metadata?.provider_id : null,
-        madeBy: session ? session?.user?.user_metadata?.provider_id : null,
+        // Attribution only: /api/boards/create re-derives the owner from its
+        // verified identity and ignores these client fields.
+        author: primarySubject(subjects),
+        madeBy: primarySubject(subjects),
       }),
     });
     const created = await res.json();
@@ -639,17 +652,22 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 
   const { data } = await supabase.auth.getUser();
 
-  let madeBy = null;
+  const subjects = data?.user
+    ? identitySubjects(identityFromVerifiedUser(data.user))
+    : [];
 
-  if (data?.user) {
-    const pid = data.user.user_metadata?.provider_id;
-    if (pid) {
-      const { getStore } = await import('../utils/store');
-      const store = await getStore();
-      const user = await store.getUserById(pid);
-      if (user) madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+  let madeBy = null;
+  {
+    const { getStore } = await import('../utils/store');
+    const store = await getStore();
+    for (const subject of subjects) {
+      const user = await store.getUserById(subject);
+      if (user) {
+        madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+        break;
+      }
     }
   }
 
-  return { props: { madeBy: madeBy } };
+  return { props: { madeBy: madeBy, subjects } };
 }

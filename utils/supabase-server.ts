@@ -11,6 +11,10 @@ import { createServerClient } from '@supabase/ssr';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { supabaseAnonKey, supabaseUrl } from './supabase';
 
+// One subject implementation for server routes, SSR and browser pages.
+// Kept as named exports so existing callers/tests import from this module.
+export { identitySubjects, identityOwnsBoard } from './ownership';
+
 type CookieOptions = {
   maxAge?: number;
   expires?: Date | string | number;
@@ -276,26 +280,8 @@ export function identityFromVerifiedUser(user: User): VerifiedIdentity {
   };
 }
 
-/** Every subject this verified caller legitimately owns. */
-export function identitySubjects(
-  identity: Pick<VerifiedIdentity, 'pid' | 'userId' | 'providerIds'>,
-): string[] {
-  const subjects = [identity.pid, identity.userId, ...(identity.providerIds || [])];
-  return [...new Set(subjects.filter((s): s is string => typeof s === 'string' && s.length > 0))];
-}
-
-/** Ownership check shared by every board mutation and listing path. */
-export function identityOwnsBoard(
-  board: { author?: unknown; madeBy?: unknown } | null,
-  identity: Pick<VerifiedIdentity, 'pid' | 'userId' | 'providerIds'>,
-): boolean {
-  if (!board) return false;
-  const subjects = new Set(identitySubjects(identity));
-  return (
-    (typeof board.author === 'string' && subjects.has(board.author)) ||
-    (typeof board.madeBy === 'string' && subjects.has(board.madeBy))
-  );
-}
+// `identitySubjects` and `identityOwnsBoard` are defined in ./ownership so the
+// browser and SSR paths decide ownership with exactly this implementation.
 
 /**
  * Verified identity for server code. Uses getUser() (network validation),

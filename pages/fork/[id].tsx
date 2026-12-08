@@ -35,7 +35,12 @@ const GoGitBranch = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Auth and Database
-import { createServerSupabaseClient } from '../../utils/supabase-server';
+import {
+  createServerSupabaseClient,
+  identityFromVerifiedUser,
+  identitySubjects,
+} from '../../utils/supabase-server';
+import { primarySubject } from '../../utils/ownership';
 import { useSession } from '../../utils/supabase-context';
 
 // Our Imports
@@ -99,9 +104,11 @@ const Save = dynamic(() => import('../../components/Save'), {
 export default function Fork({
   board,
   madeBy,
+  subjects,
 }: {
   board: FetchResponse;
   madeBy: User;
+  subjects: string[];
 }) {
   const { show } = useContextMenu({
     id: 'input',
@@ -336,8 +343,10 @@ export default function Fork({
         files: encryptedFiles,
         key: keyId,
         createdAt: Date.now(),
-        author: session ? session?.user?.user_metadata?.provider_id : null,
-        madeBy: session ? session?.user?.user_metadata?.provider_id : null,
+        // Attribution only; the server ignores these fields and re-derives
+        // ownership from its verified Supabase identity.
+        author: primarySubject(subjects),
+        madeBy: primarySubject(subjects),
       }),
     });
 
@@ -616,17 +625,22 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
     };
 
   const { data } = await supabase.auth.getUser();
+  const subjects = data?.user
+    ? identitySubjects(identityFromVerifiedUser(data.user))
+    : [];
 
   let madeBy = null;
-  if (data?.user) {
-    const pid = data.user.user_metadata?.provider_id;
-    if (pid) {
-      const { getStore } = await import('../../utils/store');
-      const store = await getStore();
-      const user = await store.getUserById(pid);
-      if (user) madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+  {
+    const { getStore } = await import('../../utils/store');
+    const store = await getStore();
+    for (const subject of subjects) {
+      const user = await store.getUserById(subject);
+      if (user) {
+        madeBy = { id: user.id, name: user.name, image: user.image, verified: user.verified };
+        break;
+      }
     }
   }
 
-  return { props: { board: board, madeBy: madeBy } };
+  return { props: { board: board, madeBy: madeBy, subjects } };
 }

@@ -19,6 +19,7 @@
     "next-env.d.ts",
     ".cloudflare/types/index.d.ts",
     "utils/supabase-server.ts",
+    "utils/ownership.ts",
     "utils/api-responses.ts",
     "utils/api-guard.ts",
     "utils/rate-limit.ts",
