@@ -1,17 +1,14 @@
 // Targeted regression tests for the PR #96 security blockers.
 // Run with: bun test tests/security-routes.test.ts
 //
-// These tests never touch a real Supabase project or Durable Object: identity
+// These tests never touch a real better-auth project or Durable Object: identity
 // and store are mocked, and all key-like strings below are inert fixtures.
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 
 // Capture real helpers BEFORE any mock.module() call so cookie behaviour is
 // tested against the implementation, not the route-level identity stub.
-const realAuth = await import('../utils/supabase-server');
+const realAuth = await import('../utils/auth-server');
 const {
-  serializeAuthCookie,
-  applyAuthCookies,
-  finalizeRouteResponse,
   identityFromVerifiedUser,
   identitySubjects,
   identityOwnsBoard,
@@ -26,58 +23,6 @@ const deleteReq = () => new Request(url('/api/boards/delete?key=x'), {
 });
 const pingReq = () => new Request(url('/api/ping'));
 
-describe('Supabase auth cookie propagation (MAJOR-3)', () => {
-  it('serializes every option Supabase supplies, once', () => {
-    const cookie = serializeAuthCookie({
-      name: 'sb-access-token',
-      value: 'fixture-token',
-      options: {
-        maxAge: 3600,
-        expires: new Date('2030-01-01T00:00:00Z'),
-        path: '/',
-        secure: true,
-        sameSite: 'lax',
-        priority: 'high',
-      },
-    });
-    expect(cookie).toContain('sb-access-token=fixture-token');
-    expect(cookie).toContain('Max-Age=3600');
-    expect(cookie).toContain('Expires=Tue, 01 Jan 2030 00:00:00 GMT');
-    expect(cookie).toContain('Path=/');
-    expect(cookie).toContain('Secure');
-    expect(cookie).toContain('HttpOnly');
-    expect(cookie).toContain('SameSite=Lax');
-    expect(cookie).toContain('Priority=high');
-    expect(cookie.match(/sb-access-token=/g)).toHaveLength(1);
-  });
-
-  it('replaces same-name Set-Cookie and marks the response non-cacheable', () => {
-    const response = new Response('{}', {
-      headers: {
-        'set-cookie': 'sb-access-token=stale; Path=/',
-        'content-type': 'application/json',
-      },
-    });
-    response.headers.append('Set-Cookie', 'unrelated=keep; Path=/');
-    const merged = applyAuthCookies(response, [
-      { name: 'sb-access-token', value: 'fresh' },
-    ]);
-    const cookies = merged.headers.getSetCookie();
-    expect(cookies).toHaveLength(2);
-    expect(cookies.some((c) => c.startsWith('sb-access-token=fresh'))).toBe(true);
-    expect(cookies.some((c) => c.startsWith('unrelated=keep'))).toBe(true);
-    expect(cookies.some((c) => c.includes('sb-access-token=stale'))).toBe(false);
-    expect(merged.headers.get('Cache-Control')).toContain('no-store');
-    expect(merged.headers.get('Expires')).toBe('0');
-    expect(merged.headers.get('Pragma')).toBe('no-cache');
-  });
-
-  it('finalizeRouteResponse is a safe pass-through with no pending refresh', () => {
-    const req = new Request(url('/api/ping'));
-    const original = new Response('ok');
-    expect(finalizeRouteResponse(req, original)).toBe(original);
-  });
-});
 
 describe('canonical origin (MINOR-3)', () => {
   it('defaults to the canonical production host', () => {
@@ -173,10 +118,17 @@ mock.module('next/server', () => ({
   NextResponse: MockNextResponse,
 }));
 
-mock.module('../utils/supabase-server', () => ({
+mock.module('../utils/auth-server', () => ({
   getVerifiedUser: async () => currentIdentity,
   finalizeRouteResponse: (_req: Request, res: Response) => res,
   flushAuthHeaders: (_req: Request, res: Response) => res,
+  identityFromVerifiedUser: (user: any) => ({ pid: user?.id ?? '', userId: user?.id ?? '', email: user?.email, name: user?.name }),
+  identitySubjects: (id: any) => [...new Set([id?.pid, id?.userId].filter(Boolean))],
+  identityOwnsBoard: (board: any, identity: any) => {
+    const subjects = [identity?.pid, identity?.userId].filter(Boolean);
+    return (typeof board?.author === 'string' && subjects.includes(board.author)) ||
+      (typeof board?.madeBy === 'string' && subjects.includes(board.madeBy));
+  },
 }));
 
 mock.module('../utils/store', () => ({
@@ -192,6 +144,7 @@ const migrateRoute = (await import('../pages/api/admin/migrate')).default;
 const {
   guardApiRequest,
   isApiPath,
+  isPublicApiPath,
   PUBLIC_API_PATHS,
   GUARD_HEADER,
   stripClientGuardHeader,
@@ -201,7 +154,7 @@ const {
 const { createdBoardKey, createdBoardUrl } = await import('../utils/board-create');
 const { corsHeadersFor, allowedOrigins } = await import('../utils/cors');
 
-const OWNER = { pid: 'provider-owner', userId: 'auth-owner', email: 'owner@example.test' };
+const OWNER = { pid: 'auth-owner', userId: 'auth-owner', email: 'owner@example.test' };
 
 beforeEach(() => {
   currentIdentity = null;
@@ -558,27 +511,21 @@ describe('immutable authorization subject (BLOCKER-3)', () => {
   const ATTACKER = {
     pid: 'attacker-auth-id',
     userId: 'attacker-auth-id',
-    providerIds: ['attacker-verified-gh'],
     email: 'attacker@example.test',
   };
-  const VICTIM_PROVIDER_ID = 'victim-provider-id';
+  const VICTIM_ID = 'victim-auth-id';
 
-  it('ignores a mutated user_metadata.provider_id when deriving the subject', () => {
-    const user = {
-      id: 'attacker-auth-id',
-      user_metadata: { provider_id: VICTIM_PROVIDER_ID },
-      identities: [{ id: 'attacker-verified-gh', identityData: { provider_id: 'attacker-verified-gh' } }],
-    } as any;
+  it('derives the subject only from the verified user id', () => {
+    const user = { id: 'attacker-auth-id', name: 'attacker', email: 'attacker@example.test' } as any;
     const identity = identityFromVerifiedUser(user);
     expect(identity.pid).toBe('attacker-auth-id');
-    expect(identity.providerIds).toContain('attacker-verified-gh');
-    expect(identitySubjects(identity)).not.toContain(VICTIM_PROVIDER_ID);
+    expect(identitySubjects(identity)).toEqual(['attacker-auth-id']);
   });
 
-  it('does not reveal a victim apiKey after a metadata mutation', async () => {
+  it('does not reveal a victim apiKey after an identity mutation attempt', async () => {
     currentIdentity = ATTACKER;
     storeMock.getUserById = async (id: string) => {
-      if (id === VICTIM_PROVIDER_ID) return { id: VICTIM_PROVIDER_ID, apiKey: 'TEST_LEAK_SENTINEL' };
+      if (id === VICTIM_ID) return { id: VICTIM_ID, apiKey: 'TEST_LEAK_SENTINEL' };
       if (id === ATTACKER.pid) return { id: ATTACKER.pid, apiKey: 'TEST_ATTACKER_KEY' };
       return null;
     };
@@ -588,9 +535,9 @@ describe('immutable authorization subject (BLOCKER-3)', () => {
     expect((await json(new Response(raw))).user.apiKey).toBe('TEST_ATTACKER_KEY');
   });
 
-  it('cannot delete, update or list a victim board via a metadata mutation', async () => {
+  it('cannot delete, update or list a victim board', async () => {
     currentIdentity = ATTACKER;
-    const victimBoard = { key: 'victim', author: VICTIM_PROVIDER_ID, madeBy: VICTIM_PROVIDER_ID };
+    const victimBoard = { key: 'victim', author: VICTIM_ID, madeBy: VICTIM_ID };
     storeMock.getBoard = async () => victimBoard;
     let deleted = false;
     storeMock.deleteBoard = async () => { deleted = true; };
@@ -608,24 +555,8 @@ describe('immutable authorization subject (BLOCKER-3)', () => {
     storeMock.listBoardsByAuthor = async (author: string) => { queried.push(author); return []; };
     storeMock.listBoardsByMadeBy = async (madeBy: string) => { queried.push(madeBy); return []; };
     expect((await listRoute(new Request(url('/api/boards/list')) as any)).status).toBe(200);
-    expect(queried).not.toContain(VICTIM_PROVIDER_ID);
+    expect(queried).not.toContain(VICTIM_ID);
     expect(identityOwnsBoard(victimBoard, ATTACKER)).toBe(false);
-  });
-
-  it('still recognises legacy provider-id ownership attested by user.identities', async () => {
-    const legacy = { pid: 'legacy-auth-id', userId: 'legacy-auth-id', providerIds: ['legacy-gh'] };
-    expect(identityOwnsBoard({ author: 'legacy-gh', madeBy: null }, legacy)).toBe(true);
-    currentIdentity = legacy;
-    storeMock.getBoard = async () => ({ key: 'legacy', author: 'legacy-gh', madeBy: 'legacy-gh' });
-    let deletedKey = '';
-    storeMock.deleteBoard = async (key: string) => { deletedKey = key; };
-    expect((await deleteRoute(new Request(url('/api/boards/delete?key=legacy')) as any)).status).toBe(200);
-    expect(deletedKey).toBe('legacy');
-
-    storeMock.getUserById = async (id: string) =>
-      id === 'legacy-gh' ? { id: 'legacy-gh', apiKey: 'TEST_LEGACY_SENTINEL' } : null;
-    const res = await ensureRoute(new Request(url('/api/user/ensure')) as any);
-    expect((await json(res)).user.apiKey).toBe('TEST_LEGACY_SENTINEL');
   });
 });
 
@@ -664,5 +595,22 @@ describe('credentialed CORS allowlist (MAJOR-1)', () => {
     expect(list).toContain('https://app.example.com');
     expect(list).not.toContain('not-an-origin');
     expect(list).not.toContain('*');
+  });
+});
+
+
+describe('auth catch-all is public at the edge gate (CRITICAL)', () => {
+  it('treats /api/auth and nested paths as public', () => {
+    expect(isPublicApiPath('/api/auth')).toBe(true);
+    expect(isPublicApiPath('/api/auth/signin/github')).toBe(true);
+    expect(isPublicApiPath('/api/auth/callback/github')).toBe(true);
+    expect(isPublicApiPath('/api/auth/get-session')).toBe(true);
+    expect(isPublicApiPath('/api/auth/sign-out')).toBe(true);
+    expect(isPublicApiPath('/api/auth/')).toBe(true);
+  });
+
+  it('keeps non-auth API paths gated', () => {
+    expect(isPublicApiPath('/api/boards/delete')).toBe(false);
+    expect(isPublicApiPath('/api/user/ensure')).toBe(false);
   });
 });

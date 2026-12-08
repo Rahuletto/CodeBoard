@@ -5,11 +5,10 @@ import React, { useLayoutEffect, useState } from 'react';
 
 // Auth and Database
 import {
-  createServerSupabaseClient,
-  identityFromVerifiedUser,
+  getVerifiedUserFromHeaders,
   identitySubjects,
-} from '../utils/supabase-server';
-import { useSession, useSupabaseClient } from '../utils/supabase-context';
+} from '../utils/auth-server';
+import { useSession, useAuthClient } from '../utils/auth-context';
 
 // Styles
 import styles from '../styles/Account.module.css';
@@ -45,7 +44,7 @@ const Header = dynamic(() => import('../components/Header'), { ssr: true });
 export default function Account({ github, bds, apiBds, id, api, verified }) {
   const router = useRouter();
 
-  const supabase = useSupabaseClient();
+  const authClient = useAuthClient();
   const session = useSession();
 
   const [apiKey, setApiKey] = useState(api);
@@ -122,13 +121,13 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
             <div className={styles.wrapper}>
               <img
                 alt="profile picture"
-                src={session?.user?.user_metadata?.avatar_url}
+                src={(session as any)?.user?.image}
                 className={styles.profile}
               />
 
               <div className={styles.details}>
                 <h1>
-                  {session?.user?.user_metadata?.name}
+                  {(session as any)?.user?.name}
                   {verified ? (
                     <HiCheckBadge
                       title="Verified"
@@ -139,7 +138,7 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
                 {github ? (
                   <Link href={github} className={styles.githubURL}>
                     <FaGithub style={{ marginRight: '6px' }} />
-                    {session?.user?.user_metadata?.user_name}{' '}
+                    {(session as any)?.user?.email}{' '}
                   </Link>
                 ) : null}
               </div>
@@ -169,9 +168,13 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
 
             <button
               title="Sign out"
-              onClick={() => {
+              onClick={async () => {
+                try {
+                  await (authClient as any).signOut({});
+                } catch (e) {
+                  console.error('sign out failed', e);
+                }
                 router.push('/');
-                supabase.auth.signOut();
               }}
               className={styles.signOut}>
               Sign Out
@@ -252,21 +255,20 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
 }
 
 export const getServerSideProps = async (ctx) => {
-  // Verified identity only: getUser() calls Supabase Auth, unlike the
+  // Verified identity only: better-auth session, unlike an unverified cookie.
   // unverified cookie decode performed by getSession().
-  const supabase = createServerSupabaseClient(ctx);
-  const {
-    data: { user: authUser },
-  } = await supabase.auth.getUser();
+  const headers = new Headers();
+  const raw = ctx.req.headers || {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (Array.isArray(value)) headers.set(key, value.join(', '));
+    else if (typeof value === 'string') headers.set(key, value);
+  }
+  const verifiedUser = await getVerifiedUserFromHeaders(headers);
 
-  if (!authUser)
+  if (!verifiedUser)
     return { redirect: { destination: '/auth/signin', permanent: false } };
 
-  const metadata = (authUser.user_metadata ?? {}) as Record<string, unknown>;
-  // Immutable auth identity: user_metadata.provider_id is user-editable.
-  // Attested provider ids from user.identities only cover legacy board rows.
-  const identity = identityFromVerifiedUser(authUser);
-  const subjects = identitySubjects(identity);
+  const subjects = identitySubjects(verifiedUser);
   const { getStore } = await import('../utils/store');
   const store = await getStore();
   let user = null;
@@ -306,9 +308,7 @@ export const getServerSideProps = async (ctx) => {
       id: user.id ?? '',
       api: user.apiKey ?? '',
       verified: user.verified ?? false,
-      github: metadata.user_name
-        ? 'https://github.com/' + String(metadata.user_name)
-        : '',
+      github: '',
     },
   };
 };

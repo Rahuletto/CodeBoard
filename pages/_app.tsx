@@ -2,7 +2,7 @@
 import type { AppProps } from 'next/app';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 
 // Fonts
 import { DM_Sans, JetBrains_Mono } from 'next/font/google';
@@ -24,8 +24,7 @@ const mono = JetBrains_Mono({
 });
 
 // Auth
-import { getBrowserSupabaseClient } from '../utils/supabase';
-import { SessionContextProvider } from '../utils/supabase-context';
+import { SessionContextProvider } from '../utils/auth-context';
 
 // Styles
 import 'react-cmdk/dist/cmdk.css';
@@ -103,13 +102,9 @@ function MyApp({ Component, pageProps: { ...pageProps } }: AppProps) {
     });
   }, []);
 
-  const [supabaseClient] = useState(() => getBrowserSupabaseClient());
-
   return (
     <ErrorBoundary>
-      <SessionContextProvider
-        supabaseClient={supabaseClient}
-        initialSession={pageProps.initialSession}>
+      <SessionContextProvider>
         <Command router={router} />
         <style jsx global>
           {`

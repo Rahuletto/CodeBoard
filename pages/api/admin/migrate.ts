@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse } from '../../../utils/supabase-server';
+import { finalizeRouteResponse } from '../../../utils/auth-server';
 import { badRequestResponse, jsonResponse, unauthorizedResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 
@@ -14,7 +14,7 @@ function isAdmin(req: NextRequest): boolean {
 }
 
 /**
- * One-off Supabase -> Durable Object import endpoint. Disabled unless the
+ * One-off legacy -> Durable Object import endpoint. Disabled unless the
  * MIGRATION_ADMIN_TOKEN Worker secret is set, and always requires that token
  * in the Authorization header. The local script in scripts/ is the client.
  */

@@ -6,10 +6,9 @@ import { getStore } from './store';
 // Server-only (SSR) board fetch: read the DO directly and decrypt if needed.
 // Browser code must use utils/fetch-board.ts instead; importing this module
 // from a client component would bundle the AES module and the DO store into
-// the client. The `supabase` argument is kept for call-site compatibility; it
-// is no longer used to read board data (Supabase holds no board rows anymore).
+// the client. The legacy argument is kept for call-site compatibility; it
+// is no longer used to read board data (no board rows in auth DB).
 export async function sudoFetch(
-  supabase: any,
   id: string,
 ): Promise<false | FetchResponse> {
   const store = await getStore();

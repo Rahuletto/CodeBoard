@@ -11,8 +11,8 @@ const FaGithub = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Auth
-import { createServerSupabaseClient } from '../../utils/supabase-server';
-import { useSupabaseClient } from '../../utils/supabase-context';
+import { getVerifiedUserFromHeaders } from '../../utils/auth-server';
+import { authClient } from '../../utils/auth-client';
 import { IconType } from 'react-icons-ng';
 
 // Lazy loading
@@ -21,8 +21,8 @@ const MetaTags = dynamic(() => import('../../components/Metatags'), {
 });
 const Header = dynamic(() => import('../../components/Header'), { ssr: true });
 
-export default function SignIn() {
-  const supabaseClient = useSupabaseClient();
+export default function SignIn(props: { githubEnabled?: boolean }) {
+  const [error, setError] = useState<string | null>(null);
   // DARK MODE & LIGHT MODE
   const [theme, setTheme] = useState<'light' | 'dark' | string>('dark');
 
@@ -40,8 +40,19 @@ export default function SignIn() {
       <main className={generalStyles.main}>
         <Header theme={theme} setTheme={setTheme} />
 
-        <div className={[generalStyles.lander, 'signin-lander'].join(' ')}>
-          <div className="signin">
+        <div
+          className={[generalStyles.lander, 'signin-lander'].join(' ')}
+          style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+          <div
+            className="signin"
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              height: 'auto',
+              margin: '0 auto',
+              padding: '24px',
+              boxSizing: 'border-box',
+            }}>
             <div className="details">
               <FaGithub style={{ fontSize: '64px' }} />
               <h1 style={{ margin: '6px' }}>Sign in</h1>
@@ -60,14 +71,27 @@ export default function SignIn() {
             </div>
 
             <div key="github">
+              {props.githubEnabled === false ? (
+                <p style={{ color: 'var(--red)' }}>
+                  GitHub login is not configured: set GITHUB_CLIENT_ID and
+                  GITHUB_CLIENT_SECRET.
+                </p>
+              ) : null}
               <button
-                onClick={() =>
-                  supabaseClient.auth.signInWithOAuth({
+                disabled={props.githubEnabled === false}
+                onClick={async () => {
+                  setError(null);
+                  const result = await authClient.signIn.social({
                     provider: 'github',
-                  })
-                }>
+                    callbackURL: '/',
+                  });
+                  if ((result as any)?.error) {
+                    setError((result as any).error.message || 'GitHub sign-in failed');
+                  }
+                }}>
                 <FaGithub /> Authorize with Github
               </button>
+              {error ? <p style={{ color: 'var(--red)' }}>{error}</p> : null}
             </div>
           </div>
         </div>
@@ -76,15 +100,16 @@ export default function SignIn() {
   );
 }
 
-export const getServerSideProps = async (ctx) => {
-  // getUser() revalidates the token with Supabase Auth; getSession() would
-  // trust an unverified cookie and is never used in server code.
-  const supabase = createServerSupabaseClient(ctx);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export const getServerSideProps = async (ctx: any) => {
+  const headers = new Headers();
+  const raw = ctx.req.headers || {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (Array.isArray(value)) headers.set(key, value.join(', '));
+    else if (typeof value === 'string') headers.set(key, value);
+  }
+  const verifiedUser = await getVerifiedUserFromHeaders(headers);
 
-  if (user)
+  if (verifiedUser)
     return {
       redirect: {
         destination: '/account',
@@ -93,7 +118,11 @@ export const getServerSideProps = async (ctx) => {
     };
 
   return {
-    props: {},
+    props: {
+      githubEnabled: Boolean(
+        process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET,
+      ),
+    },
   };
 };
 

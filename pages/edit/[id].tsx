@@ -30,15 +30,16 @@ const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
 
 // Auth and Database
 import {
-  createServerSupabaseClient,
-  identityFromVerifiedUser,
+  getVerifiedUserFromHeaders,
+  headersFromNodeRequest,
   identitySubjects,
-} from '../../utils/supabase-server';
+} from '../../utils/auth-server';
 import { primarySubject, subjectsOwnBoard } from '../../utils/ownership';
-import { useSession } from '../../utils/supabase-context';
+import { useSession } from '../../utils/auth-context';
 
 // Our Imports
 import { extensions } from '../../utils/extensions';
+import { redirectOnBoardError } from '../../utils/board-error-redirect';
 
 
 import { Languages } from '../../utils/types/languages';
@@ -324,8 +325,11 @@ export default function Edit({
       }),
     });
 
-    if (!res.ok) router.push('/500');
-    else router.push(`/bin/${board.key}`);
+    if (!res.ok) {
+      redirectOnBoardError(res.status, router);
+      return;
+    }
+    router.push(`/bin/${board.key}`);
   };
 
   // Find if its File ---------------------------------
@@ -568,26 +572,20 @@ export default function Edit({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createServerSupabaseClient(context);
+  const verifiedUser = await getVerifiedUserFromHeaders(headersFromNodeRequest(context.req));
 
-  // getUser() validates the token with Supabase Auth. The subject set is the
-  // immutable auth UUID plus Supabase-attested provider ids; user_metadata is
-  // editable by the caller and is never an ownership subject.
-  const { data } = await supabase.auth.getUser();
-  const user = data?.user;
-
-  if (!user)
+  if (!verifiedUser)
     return {
       redirect: {
         permanent: false,
         destination: `/bin/${context.params.id as string}`,
       },
     };
-  const subjects = identitySubjects(identityFromVerifiedUser(user));
+  const subjects = identitySubjects(verifiedUser);
   // Imported here so the server-only crypto/store modules never enter the
   // client graph (getServerSideProps is stripped from the client bundle).
   const { sudoFetch } = await import('../../utils/sudo-fetch');
-  const board = await sudoFetch(supabase, context.params.id as string);
+  const board = await sudoFetch(context.params.id as string);
 
   if (!subjectsOwnBoard(subjects, board))
     return {

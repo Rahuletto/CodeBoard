@@ -1,6 +1,9 @@
 # Names only — copy to .dev.vars (0600, gitignored) or set as Worker secrets.
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
+# D1 binding AUTH_DB is configured in cloudflare.config.ts / wrangler config.
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
 NEXT_PUBLIC_KEY=
 ENCRPT=
 SALT=
@@ -9,8 +12,3 @@ SALT=
 CANONICAL_ORIGIN=
 ALLOWED_ORIGINS=
 MIGRATION_ADMIN_TOKEN=
-
-# Used only by scripts/migrate-supabase-to-do.ts (local environment)
-SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
-WORKER_URL=

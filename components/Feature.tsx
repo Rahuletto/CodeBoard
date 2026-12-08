@@ -4,12 +4,11 @@ import { IconType } from 'react-icons-ng';
 import styles from '../styles/Index.module.css';
 import feature from './styles/Feature.module.css';
 import { User } from '../utils/types/user';
-import { Session } from '@supabase/supabase-js';
 
 const McCheckCircleFill = dynamic<React.ComponentProps<IconType>>(() => import('react-icons-ng/mc').then(mod => mod.McCheckCircleFill), { ssr: false })
 const McForbidCircleLine = dynamic<React.ComponentProps<IconType>>(() => import('react-icons-ng/mc').then(mod => mod.McForbidCircleLine), { ssr: false })
 
-const Features = ({ session, user } : {session: Session, user: User | null }) => {
+const Features = ({ session, user } : {session: any, user: User | null }) => {
   return (
     <div
       onClick={() => {

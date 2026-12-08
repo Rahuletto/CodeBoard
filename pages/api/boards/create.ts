@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse, getVerifiedUser } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser } from '../../../utils/auth-server';
 import { unauthorizedResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 import makeid from '../../../utils/makeid';
@@ -8,7 +8,7 @@ import { AESEncrypt, hasAESPassphrase } from '../../../utils/aes-server';
 export const config = { runtime: 'edge' };
 
 export default async function POST(req: NextRequest) {
-  // Identity comes from a verified Supabase token, never from the request
+  // Identity comes from a verified better-auth session, never from the request
   // body. Client-supplied key/author/madeBy are ignored to prevent key
   // squatting and attribution spoofing.
   const identity = await getVerifiedUser(req);

@@ -52,10 +52,10 @@ import type { FetchResponse } from '../api/fetch';
 
 // Auth
 import {
-  createServerSupabaseClient,
-  identityFromVerifiedUser,
+  getVerifiedUserFromHeaders,
+  headersFromNodeRequest,
   identitySubjects,
-} from '../../utils/supabase-server';
+} from '../../utils/auth-server';
 import { subjectsOwnBoard } from '../../utils/ownership';
 
 // Skeleton
@@ -465,11 +465,10 @@ export default function Bin({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createServerSupabaseClient(context);
   // Imported here so the server-only crypto/store modules never enter the
   // client graph (getServerSideProps is stripped from the client bundle).
   const { sudoFetch } = await import('../../utils/sudo-fetch');
-  const board = await sudoFetch(supabase, context.params.id as string);
+  const board = await sudoFetch(context.params.id as string);
   if (!board)
     return {
       redirect: {
@@ -480,9 +479,9 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 
   // Verified viewer subjects are passed to the browser so the owner warning
   // and Edit button agree with the server-side ownership checks.
-  const { data } = await supabase.auth.getUser();
-  const subjects = data?.user
-    ? identitySubjects(identityFromVerifiedUser(data.user))
+  const verifiedUser = await getVerifiedUserFromHeaders(headersFromNodeRequest(context.req));
+  const subjects = verifiedUser
+    ? identitySubjects(verifiedUser)
     : [];
 
   let madeBy = null;

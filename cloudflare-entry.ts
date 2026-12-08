@@ -8,7 +8,7 @@ import {
   stripClientGuardHeader,
 } from "./utils/api-guard";
 import { corsHeadersFor } from "./utils/cors";
-import { flushAuthHeaders } from "./utils/supabase-server";
+import { flushAuthHeaders } from "./utils/auth-server";
 
 export { CodeBoardStore };
 
@@ -78,7 +78,7 @@ export default {
         ? await handler(guardedRequest, env, ctx)
         : await handler.fetch(guardedRequest, env, ctx);
     const withHeaders = isApi ? withCors(response, env, guardHeaders, inbound) : response;
-    // Supabase token refreshes from both the gate and the route handler are
+    // better-auth session handling from both the gate and the route handler are
     // written onto the real Response, de-duplicated by cookie name.
     return isApi
       ? flushAuthHeaders(inbound, flushAuthHeaders(guardedRequest, withHeaders))

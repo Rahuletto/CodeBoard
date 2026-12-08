@@ -18,7 +18,10 @@
   "files": [
     "next-env.d.ts",
     ".cloudflare/types/index.d.ts",
-    "utils/supabase-server.ts",
+    "utils/auth-server.ts",
+    "utils/auth.ts",
+    "utils/auth-client.ts",
+    "utils/auth-context.tsx",
     "utils/ownership.ts",
     "utils/api-responses.ts",
     "utils/api-guard.ts",

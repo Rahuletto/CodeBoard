@@ -13,7 +13,7 @@ import ThemeSwitch from './ThemeSwitch';
 const FaPlus = dynamic<React.ComponentProps<IconType>>(() => import('react-icons-ng/fa').then(mod => mod.FaPlus), { ssr: false })
 const FaUserAlt = dynamic<React.ComponentProps<IconType>>(() => import('react-icons-ng/fa').then(mod => mod.FaUserAlt), { ssr: false })
 
-import { useSession } from '../utils/supabase-context';
+import { useSession } from '../utils/auth-context';
 import { useRouter } from 'next/router';
 import { memo } from 'react';
 import { IconType } from 'react-icons-ng';
@@ -54,7 +54,7 @@ function UnmemoHeader({ theme, setTheme, drag }: HeaderProps) {
           <img
             title="Account Settings"
             onClick={() => router.push('/account')}
-            src={session?.user?.user_metadata?.avatar_url}
+            src={session?.user?.image}
             alt="user"
             className={styles.profile}
           />

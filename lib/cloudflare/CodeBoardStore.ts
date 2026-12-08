@@ -273,7 +273,7 @@ export class CodeBoardStore extends DurableObject {
   }
 
   // Additive migration helpers. Used only by the secret-guarded admin route
-  // during a one-off Supabase -> Durable Object import; normal app traffic
+  // during a one-off legacy import; normal app traffic
   // never calls them. Existing rows are updated in place, new rows inserted.
   async countRows(): Promise<{ users: number; boards: number }> {
     const users = Number(this.sql.exec("SELECT COUNT(*) AS c FROM users").toArray()[0]?.c ?? 0);

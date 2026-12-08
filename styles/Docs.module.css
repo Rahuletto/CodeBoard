@@ -290,3 +290,7 @@
          margin-right: 0px;
      }
 }
+.content :global(.cm-theme),
+.content :global(.cm-editor) {
+  height: auto !important;
+}

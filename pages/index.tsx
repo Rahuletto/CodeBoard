@@ -13,7 +13,7 @@ import styles from '../styles/Index.module.css';
 import { loadLanguage } from '@uiw/codemirror-extensions-langs';
 
 // Auth
-import { useSession } from '../utils/supabase-context';
+import { useSession } from '../utils/auth-context';
 
 // Icons from React-Icons-NG (Thanks 💖)
 const LuShieldOff = dynamic<React.ComponentProps<IconType>>(
@@ -51,11 +51,12 @@ import BoardLoader from '../components/BoardLoader';
 import { formatCode } from '../utils/prettier';
 import { User } from '../utils/types/user';
 import {
-  createServerSupabaseClient,
-  identityFromVerifiedUser,
+  getVerifiedUserFromHeaders,
+  headersFromNodeRequest,
   identitySubjects,
-} from '../utils/supabase-server';
+} from '../utils/auth-server';
 import { primarySubject } from '../utils/ownership';
+import { redirectOnBoardError } from '../utils/board-error-redirect';
 
 // Lazy loading
 const Header = dynamic(() => import('../components/Header'), { ssr: true });
@@ -360,7 +361,7 @@ export default function Index({
     // in the request is deliberately ignored by /api/boards/create.
     const boardKey = createdBoardKey(created);
     if (!res.ok || !boardKey) {
-      router.push('/500');
+      redirectOnBoardError(res.status, router);
       return;
     }
 
@@ -636,12 +637,10 @@ export default function Index({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createServerSupabaseClient(context);
+  const verifiedUser = await getVerifiedUserFromHeaders(headersFromNodeRequest(context.req));
 
-  const { data } = await supabase.auth.getUser();
-
-  const subjects = data?.user
-    ? identitySubjects(identityFromVerifiedUser(data.user))
+  const subjects = verifiedUser
+    ? identitySubjects(verifiedUser)
     : [];
 
   let madeBy = null;

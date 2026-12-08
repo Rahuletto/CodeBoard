@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse, getVerifiedUser, identitySubjects } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser, identitySubjects } from '../../../utils/auth-server';
 import { jsonResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 import PBKDF2 from '../../../utils/encrypt';
@@ -24,14 +24,14 @@ function publicUser(user: Record<string, unknown>, revealApiKey: boolean) {
 export const config = { runtime: 'edge' };
 
 export default async function GET(req: NextRequest) {
-  // getUser() revalidates the token with Supabase Auth. getSession() only
+  // getVerifiedUser revalidates the session with better-auth. getSession() only
   // decodes an untrusted cookie and must never gate this endpoint.
   const identity = await getVerifiedUser(req);
   if (!identity) return finalizeRouteResponse(req, jsonResponse({ user: null }, 401));
 
   const store = await getStore();
   const id = identity.pid;
-  // Legacy rows were keyed by provider id. Only look those up when Supabase
+  // Legacy rows were keyed by provider id. Only look those up when better-auth
   // Auth itself attested the provider id in user.identities — never from
   // user_metadata, which the caller can edit at will.
   const subjects = identitySubjects(identity);

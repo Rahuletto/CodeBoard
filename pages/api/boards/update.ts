@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse, getVerifiedUser, identityOwnsBoard } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser, identityOwnsBoard } from '../../../utils/auth-server';
 import { badRequestResponse, forbiddenResponse, notFoundResponse, unauthorizedResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 import { AESDecrypt, AESEncrypt, hasAESPassphrase } from '../../../utils/aes-server';

@@ -1,12 +1,20 @@
 // Restores the pre-migration /api/* gate and per-path rate limits at the
 // Worker edge. Public endpoints stay public; everything else requires either
-// the legacy Authorization API key header or a verified Supabase session
+// the legacy Authorization API key header or a verified better-auth session
 // cookie (the new board APIs are called from the browser without a header).
-import { getVerifiedUser } from './supabase-server';
+import { getVerifiedUser } from './auth-server';
 import { bucketForPath, checkRateLimit, rateLimitHeaders, type RateLimitBucket } from './rate-limit';
 import { jsonResponse } from './api-responses';
 
-export const PUBLIC_API_PATHS = new Set(['/api', '/api/ping', '/api/teapot', '/api/og']);
+export const PUBLIC_API_PATHS = new Set(['/api', '/api/ping', '/api/teapot', '/api/og', '/api/auth']);
+
+export function isPublicApiPath(pathname: string): boolean {
+  return (
+    PUBLIC_API_PATHS.has(pathname) ||
+    pathname === '/api/auth' ||
+    pathname.startsWith('/api/auth/')
+  );
+}
 
 // Legacy header name kept only so inbound requests can have it *removed*.
 // It is never used to decide whether a request was guarded: a caller can set
@@ -117,15 +125,15 @@ export async function guardApiRequest(req: Request): Promise<ApiGuardResult> {
   const authorization = req.headers.get('authorization');
   const identity = authorization || clientIdentity(req);
 
-  if (PUBLIC_API_PATHS.has(pathname)) {
+  if (isPublicApiPath(pathname)) {
     // Old middleware applied the default bucket to these public endpoints.
     return rateLimited('default', identity);
   }
 
   if (!authorization) {
-    // No header: the browser board APIs rely on a verified Supabase cookie.
+    // No header: the browser board APIs rely on a verified better-auth cookie.
     // Absent a cookie there is nothing to validate, so fail closed without a
-    // network call to Supabase Auth.
+    // network call to better-auth.
     if (!req.headers.get('cookie')) {
       return {
         blocked: jsonResponse(

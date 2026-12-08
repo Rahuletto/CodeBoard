@@ -2,16 +2,13 @@
 // the exact same code can be used from getServerSideProps and from browser
 // components.
 //
-// Trust rule: ownership is decided ONLY from subjects attested by Supabase
-// Auth via getUser() on the server — the immutable auth UUID (user.id) plus
-// provider ids present in user.identities (for legacy board rows). The
-// user-editable user_metadata.provider_id is NEVER an ownership subject.
+// Trust rule: ownership is decided ONLY from the server-verified better-auth
+// user id. User-editable profile fields are NEVER an ownership subject.
 // Browser components receive the verified subject list as SSR props; they do
 // not derive it from the browser Session.
 export type OwnershipIdentity = {
   pid?: string;
   userId?: string;
-  providerIds?: readonly string[] | null;
 };
 
 export type OwnershipBoard = {
@@ -21,7 +18,7 @@ export type OwnershipBoard = {
 
 /** Every subject this verified caller legitimately owns (one canonical list). */
 export function identitySubjects(identity: OwnershipIdentity): string[] {
-  const subjects = [identity.pid, identity.userId, ...(identity.providerIds || [])];
+  const subjects = [identity.pid, identity.userId];
   return [...new Set(subjects.filter((s): s is string => typeof s === 'string' && s.length > 0))];
 }
 

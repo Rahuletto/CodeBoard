@@ -36,15 +36,16 @@ const GoGitBranch = dynamic<React.ComponentProps<IconType>>(
 
 // Auth and Database
 import {
-  createServerSupabaseClient,
-  identityFromVerifiedUser,
+  getVerifiedUserFromHeaders,
+  headersFromNodeRequest,
   identitySubjects,
-} from '../../utils/supabase-server';
+} from '../../utils/auth-server';
 import { primarySubject } from '../../utils/ownership';
-import { useSession } from '../../utils/supabase-context';
+import { useSession } from '../../utils/auth-context';
 
 // Our Imports
 import { createdBoardKey } from '../../utils/board-create';
+import { redirectOnBoardError } from '../../utils/board-error-redirect';
 import { extensions } from '../../utils/extensions';
 
 import makeid from '../../utils/makeid';
@@ -328,7 +329,7 @@ export default function Fork({
         key: keyId,
         createdAt: Date.now(),
         // Attribution only; the server ignores these fields and re-derives
-        // ownership from its verified Supabase identity.
+        // ownership from its verified better-auth identity.
         author: primarySubject(subjects),
         madeBy: primarySubject(subjects),
       }),
@@ -337,8 +338,11 @@ export default function Fork({
     const created = await res.json().catch(() => null);
     // Navigate with the key the server actually stored the board under.
     const boardKey = createdBoardKey(created);
-    if (!res.ok || !boardKey) router.push('/500');
-    else router.push(`/bin/${boardKey}`);
+    if (!res.ok || !boardKey) {
+      redirectOnBoardError(res.status, router);
+      return;
+    }
+    router.push(`/bin/${boardKey}`);
   };
 
   // Find if its File ---------------------------------
@@ -597,11 +601,10 @@ export default function Fork({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const supabase = createServerSupabaseClient(context);
   // Imported here so the server-only crypto/store modules never enter the
   // client graph (getServerSideProps is stripped from the client bundle).
   const { sudoFetch } = await import('../../utils/sudo-fetch');
-  const board = await sudoFetch(supabase, context.params.id as string);
+  const board = await sudoFetch(context.params.id as string);
 
   if (!board)
     return {
@@ -611,9 +614,9 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
       },
     };
 
-  const { data } = await supabase.auth.getUser();
-  const subjects = data?.user
-    ? identitySubjects(identityFromVerifiedUser(data.user))
+  const verifiedUser = await getVerifiedUserFromHeaders(headersFromNodeRequest(context.req));
+  const subjects = verifiedUser
+    ? identitySubjects(verifiedUser)
     : [];
 
   let madeBy = null;

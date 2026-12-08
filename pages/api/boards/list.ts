@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse, getVerifiedUser, identitySubjects } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser, identitySubjects } from '../../../utils/auth-server';
 import { badRequestResponse, jsonResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 
@@ -37,7 +37,7 @@ export default async function GET(req: NextRequest) {
 
   const store = await getStore();
   const pid = identity.pid;
-  // Include legacy provider-id ownership only when Supabase Auth attested it.
+  // Include legacy provider-id ownership only when better-auth attested it.
   const subjects = identitySubjects(identity);
   const bds: unknown[] = [];
   const apiBds: unknown[] = [];
