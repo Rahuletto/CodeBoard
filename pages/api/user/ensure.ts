@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { createRouteSupabaseClient } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser } from '../../../utils/supabase-server';
+import { jsonResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 import PBKDF2 from '../../../utils/encrypt';
 
@@ -13,27 +14,37 @@ function generateUUID() {
   return uuid;
 }
 
+// Strip the API key by default. It is only ever returned to the verified
+// owner of the row, never to a caller carrying a forged cookie.
+function publicUser(user: Record<string, unknown>, revealApiKey: boolean) {
+  const { apiKey, ...rest } = user;
+  return revealApiKey ? { ...rest, apiKey } : rest;
+}
+
 export const config = { runtime: 'edge' };
 
 export default async function GET(req: NextRequest) {
-  const supabase = createRouteSupabaseClient(req);
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return new Response(JSON.stringify({ user: null }), { status: 200, headers: { 'content-type': 'application/json' } });
+  // getUser() revalidates the token with Supabase Auth. getSession() only
+  // decodes an untrusted cookie and must never gate this endpoint.
+  const identity = await getVerifiedUser(req);
+  if (!identity) return finalizeRouteResponse(req, jsonResponse({ user: null }, 401));
 
   const store = await getStore();
-  const id = session.user.user_metadata.provider_id;
+  const id = identity.pid;
   let user = await store.getUserById(id);
   if (!user) {
-    const key = generateUUID();
     user = {
       id,
-      email: PBKDF2(session.user.email),
-      name: session.user.user_metadata.name,
-      image: session.user.user_metadata.avatar_url ?? '',
-      apiKey: key,
+      email: PBKDF2(identity.email ?? ''),
+      name: identity.name ?? '',
+      image: identity.avatarUrl ?? '',
+      apiKey: generateUUID(),
       verified: false,
     };
     await store.upsertUser(user);
   }
-  return new Response(JSON.stringify({ user }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+  // Reveal the key only to the verified identity that owns this row.
+  const isOwner = user.id === id && identity.userId.length > 0;
+  return finalizeRouteResponse(req, jsonResponse({ user: publicUser(user as unknown as Record<string, unknown>, isOwner) }));
 }

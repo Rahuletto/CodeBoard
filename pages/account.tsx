@@ -84,7 +84,7 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
           Authorization: api,
         },
       });
-      const result = await response.json();
+      const result = (await response.json()) as { regen?: boolean; apiKey?: string };
 
       if (result.regen) {
         setApiKey(result.apiKey);
@@ -248,33 +248,39 @@ export default function Account({ github, bds, apiBds, id, api, verified }) {
 }
 
 export const getServerSideProps = async (ctx) => {
+  // Verified identity only: getUser() calls Supabase Auth, unlike the
+  // unverified cookie decode performed by getSession().
   const supabase = createServerSupabaseClient(ctx);
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user: authUser },
+  } = await supabase.auth.getUser();
 
-  if (!session)
+  if (!authUser)
     return { redirect: { destination: '/auth/signin', permanent: false } };
 
-  const pid = session?.user?.user_metadata?.provider_id;
+  const metadata = (authUser.user_metadata ?? {}) as Record<string, unknown>;
+  const pid =
+    typeof metadata.provider_id === 'string' && metadata.provider_id
+      ? metadata.provider_id
+      : authUser.id;
   const { getStore } = await import('../utils/store');
   const store = await getStore();
-  const user = pid ? await store.getUserById(pid) : null;
+  const user = await store.getUserById(pid);
   if (!user)
     return { redirect: { destination: '/auth/signin', permanent: false } };
 
-  const boards = await store.listBoardsByAuthor(pid);
-  const apiBds = await store.listBoardsByMadeBy(pid);
+  const boards = await store.listBoardsByAuthor(pid, 100);
+  const apiBds = await store.listBoardsByMadeBy(pid, 100);
 
   return {
     props: {
       bds: boards ?? [],
       apiBds: apiBds ?? [],
-      id: user?.id ?? '',
-      api: user?.apiKey ?? '',
-      verified: user?.verified ?? false,
-      github: session?.user
-        ? 'https://github.com/' + session.user.user_metadata.user_name
+      id: user.id ?? '',
+      api: user.apiKey ?? '',
+      verified: user.verified ?? false,
+      github: metadata.user_name
+        ? 'https://github.com/' + String(metadata.user_name)
         : '',
     },
   };

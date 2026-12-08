@@ -77,14 +77,14 @@ export default function SignIn() {
 }
 
 export const getServerSideProps = async (ctx) => {
-  // Create authenticated Supabase Client
+  // getUser() revalidates the token with Supabase Auth; getSession() would
+  // trust an unverified cookie and is never used in server code.
   const supabase = createServerSupabaseClient(ctx);
-  // Check if we have a session
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (session)
+  if (user)
     return {
       redirect: {
         destination: '/account',
