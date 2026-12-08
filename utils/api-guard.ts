@@ -7,7 +7,55 @@ import { bucketForPath, checkRateLimit, rateLimitHeaders, type RateLimitBucket }
 import { jsonResponse } from './api-responses';
 
 export const PUBLIC_API_PATHS = new Set(['/api', '/api/ping', '/api/teapot', '/api/og']);
+
+// Legacy header name kept only so inbound requests can have it *removed*.
+// It is never used to decide whether a request was guarded: a caller can set
+// any header it likes. The "already guarded" state travels out-of-band on an
+// internally reconstructed Request (symbol + WeakSet), so a forged header
+// cannot reach the downstream API.
 export const GUARD_HEADER = 'x-codeboard-api-guarded';
+const INTERNAL_GUARDED = Symbol('codeboard.internal.guarded');
+const internallyGuarded = new WeakSet<object>();
+
+/**
+ * Rebuild a Request with modified headers. Constructing from a Request first
+ * argument does not reliably apply a new Headers object in every runtime, so
+ * pass an explicit URL/method and forward the (unread) body as a stream.
+ */
+function rebuildRequest(req: Request, change: (headers: Headers) => void): Request {
+  const headers = new Headers(req.headers);
+  change(headers);
+  const init: RequestInit & { duplex?: string } = { method: req.method, headers };
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    init.body = req.clone().body;
+    init.duplex = 'half';
+  }
+  return new Request(req.url, init);
+}
+
+/** Remove any client-supplied guard marker before the gate is evaluated. */
+export function stripClientGuardHeader(req: Request): Request {
+  if (!req.headers.has(GUARD_HEADER)) return req;
+  return rebuildRequest(req, (headers) => headers.delete(GUARD_HEADER));
+}
+
+/** Mark a request that this process has actually passed through the gate. */
+export function markInternallyGuarded(req: Request): Request {
+  // Also strip the marker defensively: no client header may travel onward.
+  const guarded = rebuildRequest(req, (headers) => headers.delete(GUARD_HEADER));
+  Object.defineProperty(guarded, INTERNAL_GUARDED, {
+    value: true,
+    enumerable: false,
+    configurable: false,
+  });
+  internallyGuarded.add(guarded);
+  return guarded;
+}
+
+/** True only for a Request object created by markInternallyGuarded(). */
+export function isInternallyGuarded(req: Request): boolean {
+  return internallyGuarded.has(req) || (req as any)[INTERNAL_GUARDED] === true;
+}
 
 export type ApiGuardResult = {
   blocked: Response | null;
@@ -15,11 +63,12 @@ export type ApiGuardResult = {
 };
 
 function clientIdentity(req: Request): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
+  // Cloudflare overwrites cf-connecting-ip at the edge; x-forwarded-for is
+  // caller-controlled and must not be able to mint unlimited rate buckets.
   return (
     req.headers.get('cf-connecting-ip') ||
     req.headers.get('x-real-ip') ||
+    (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() ||
     'unknown'
   );
 }
@@ -54,6 +103,9 @@ function rateLimited(bucket: RateLimitBucket, identity: string): ApiGuardResult 
  * copied onto the real downstream Response for successful requests.
  */
 export async function guardApiRequest(req: Request): Promise<ApiGuardResult> {
+  // Defence in depth: a request this process already gated is not gated twice.
+  // This cannot be triggered by a header — only markInternallyGuarded() sets it.
+  if (isInternallyGuarded(req)) return { blocked: null, headers: {} };
   let pathname = '';
   try {
     pathname = new URL(req.url).pathname;

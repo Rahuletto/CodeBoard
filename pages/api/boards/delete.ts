@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse, getVerifiedUser } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser, identityOwnsBoard } from '../../../utils/supabase-server';
 import { badRequestResponse, forbiddenResponse, notFoundResponse, unauthorizedResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 
@@ -17,9 +17,10 @@ export default async function DELETE(req: NextRequest) {
   const board = await store.getBoard(key);
   if (!board) return finalizeRouteResponse(req, notFoundResponse());
 
-  // Ownership is derived from the verified Supabase identity. A caller may
-  // not delete someone else's board, regardless of any client-supplied key.
-  if (board.author !== identity.pid && board.madeBy !== identity.pid) {
+  // Ownership is derived from immutable, server-verified subjects only:
+  // the Supabase auth UUID and provider ids attested in user.identities.
+  // user_metadata.provider_id is user-editable and is never consulted here.
+  if (!identityOwnsBoard(board, identity)) {
     return finalizeRouteResponse(req, forbiddenResponse());
   }
 

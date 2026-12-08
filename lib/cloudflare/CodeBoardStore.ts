@@ -199,8 +199,11 @@ export class CodeBoardStore extends DurableObject {
   async incrementView(key: string): Promise<void> {
     this.sql.exec("UPDATE boards SET views = COALESCE(views,0) + 1 WHERE key = ?", key);
   }
+  // Read paths purge expired autoVanish boards and default to a bounded page
+  // instead of LIMIT -1 (an unbounded drain of the Durable Object).
   async listBoardsByAuthor(author: string, limit?: number, offset?: number): Promise<BoardRow[]> {
-    const lim = limit && limit > 0 ? Math.floor(limit) : -1;
+    this.purgeExpired();
+    const lim = limit && limit > 0 ? Math.floor(limit) : 100;
     const off = offset && offset > 0 ? Math.floor(offset) : 0;
     const rows = this.sql
       .exec("SELECT * FROM boards WHERE author = ? ORDER BY createdAt DESC LIMIT ? OFFSET ?", author, lim, off)
@@ -208,7 +211,8 @@ export class CodeBoardStore extends DurableObject {
     return rows.map(rowToBoard);
   }
   async listBoardsByMadeBy(madeBy: string, limit?: number, offset?: number): Promise<BoardRow[]> {
-    const lim = limit && limit > 0 ? Math.floor(limit) : -1;
+    this.purgeExpired();
+    const lim = limit && limit > 0 ? Math.floor(limit) : 100;
     const off = offset && offset > 0 ? Math.floor(offset) : 0;
     const rows = this.sql
       .exec("SELECT * FROM boards WHERE madeBy = ? ORDER BY createdAt DESC LIMIT ? OFFSET ?", madeBy, lim, off)

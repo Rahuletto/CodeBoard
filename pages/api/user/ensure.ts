@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse, getVerifiedUser } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser, identitySubjects } from '../../../utils/supabase-server';
 import { jsonResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 import PBKDF2 from '../../../utils/encrypt';
@@ -31,7 +31,18 @@ export default async function GET(req: NextRequest) {
 
   const store = await getStore();
   const id = identity.pid;
-  let user = await store.getUserById(id);
+  // Legacy rows were keyed by provider id. Only look those up when Supabase
+  // Auth itself attested the provider id in user.identities — never from
+  // user_metadata, which the caller can edit at will.
+  const subjects = identitySubjects(identity);
+  let user: Record<string, any> | null = null;
+  for (const subject of subjects) {
+    const found = await store.getUserById(subject);
+    if (found) {
+      user = found as Record<string, any>;
+      break;
+    }
+  }
   if (!user) {
     user = {
       id,
@@ -44,7 +55,8 @@ export default async function GET(req: NextRequest) {
     await store.upsertUser(user);
   }
 
-  // Reveal the key only to the verified identity that owns this row.
-  const isOwner = user.id === id && identity.userId.length > 0;
+  // Reveal the key only when the stored row belongs to one of the verified
+  // subjects. A mutated user_metadata.provider_id cannot satisfy this test.
+  const isOwner = identity.userId.length > 0 && subjects.includes(String(user.id));
   return finalizeRouteResponse(req, jsonResponse({ user: publicUser(user as unknown as Record<string, unknown>, isOwner) }));
 }

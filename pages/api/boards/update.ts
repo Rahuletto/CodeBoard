@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse, getVerifiedUser } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser, identityOwnsBoard } from '../../../utils/supabase-server';
 import { badRequestResponse, forbiddenResponse, notFoundResponse, unauthorizedResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 
@@ -22,9 +22,9 @@ export default async function PATCH(req: NextRequest) {
   const board = await store.getBoard(body.key);
   if (!board) return finalizeRouteResponse(req, notFoundResponse());
 
-  // Ownership is derived from the verified Supabase identity. Client-supplied
-  // key/author/madeBy in the body can never transfer or spoof a board.
-  if (board.author !== identity.pid && board.madeBy !== identity.pid) {
+  // Ownership uses immutable verified subjects (auth UUID + attested provider
+  // ids), never user_metadata or client-supplied author/madeBy.
+  if (!identityOwnsBoard(board, identity)) {
     return finalizeRouteResponse(req, forbiddenResponse());
   }
 

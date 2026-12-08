@@ -8,7 +8,14 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 // Capture real helpers BEFORE any mock.module() call so cookie behaviour is
 // tested against the implementation, not the route-level identity stub.
 const realAuth = await import('../utils/supabase-server');
-const { serializeAuthCookie, applyAuthCookies, finalizeRouteResponse } = realAuth;
+const {
+  serializeAuthCookie,
+  applyAuthCookies,
+  finalizeRouteResponse,
+  identityFromVerifiedUser,
+  identitySubjects,
+  identityOwnsBoard,
+} = realAuth;
 const { canonicalOrigin } = await import('../utils/canonical-origin');
 const rateLimit = await import('../utils/rate-limit');
 
@@ -182,7 +189,17 @@ const createRoute = (await import('../pages/api/boards/create')).default;
 const listRoute = (await import('../pages/api/boards/list')).default;
 const ensureRoute = (await import('../pages/api/user/ensure')).default;
 const migrateRoute = (await import('../pages/api/admin/migrate')).default;
-const { guardApiRequest, isApiPath, PUBLIC_API_PATHS } = await import('../utils/api-guard');
+const {
+  guardApiRequest,
+  isApiPath,
+  PUBLIC_API_PATHS,
+  GUARD_HEADER,
+  stripClientGuardHeader,
+  markInternallyGuarded,
+  isInternallyGuarded,
+} = await import('../utils/api-guard');
+const { createdBoardKey, createdBoardUrl } = await import('../utils/board-create');
+const { corsHeadersFor, allowedOrigins } = await import('../utils/cors');
 
 const OWNER = { pid: 'provider-owner', userId: 'auth-owner', email: 'owner@example.test' };
 
@@ -333,12 +350,13 @@ describe('list bounds (MINOR-2)', () => {
   beforeEach(() => { currentIdentity = OWNER; });
 
   it('caps an oversized limit at 100', async () => {
-    let args: any[] = [];
-    storeMock.listBoardsByAuthor = async (...a: any[]) => { args = a; return []; };
+    const calls: any[][] = [];
+    storeMock.listBoardsByAuthor = async (...a: any[]) => { calls.push(a); return []; };
     const res = await listRoute(new Request(url('/api/boards/list?mode=user&limit=1000')) as any);
     expect(res.status).toBe(200);
-    expect(args[0]).toBe(OWNER.pid);
-    expect(args[1]).toBe(100);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0][0]).toBe(OWNER.pid);
+    expect(calls[0][1]).toBe(100);
   });
 
   it('rejects non-positive, fractional and NaN limits/offsets', async () => {
@@ -433,5 +451,218 @@ describe('migration endpoint guard (MAJOR-2)', () => {
 
     if (savedToken === undefined) delete process.env.MIGRATION_ADMIN_TOKEN;
     else process.env.MIGRATION_ADMIN_TOKEN = savedToken;
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Round-2 regressions (independent re-review of head 738b85ca)
+// ---------------------------------------------------------------------------
+
+describe('forged guard marker cannot bypass the edge gate (BLOCKER-1 / NIT-3)', () => {
+  it('strips the inbound header and rejects a forged marker on /api/search', async () => {
+    const forged = new Request(url('/api/search?q=test&limit=1'), {
+      headers: { [GUARD_HEADER]: '1' },
+    });
+    const inbound = stripClientGuardHeader(forged);
+    expect(inbound.headers.get(GUARD_HEADER)).toBeNull();
+    const result = await guardApiRequest(inbound);
+    expect(result.blocked).not.toBeNull();
+    expect(result.blocked!.status).toBe(401);
+    expect((await json(result.blocked!)).from).toBe('MIDDLEWARE');
+  });
+
+  it('carries the guarded state out-of-band, never as a client-settable header', async () => {
+    const inbound = stripClientGuardHeader(
+      new Request(url('/api/search'), { headers: { [GUARD_HEADER]: '1' } }),
+    );
+    expect(isInternallyGuarded(inbound)).toBe(false);
+    const marked = markInternallyGuarded(inbound);
+    expect(isInternallyGuarded(marked)).toBe(true);
+    expect(marked.headers.get(GUARD_HEADER)).toBeNull();
+    // A copy made from a marked request is NOT trusted (the symbol/WeakSet
+    // cannot be reproduced by copying headers).
+    expect(isInternallyGuarded(new Request(marked))).toBe(false);
+  });
+
+  it('keeps authorization-header and verified-cookie flows, with rate-limit headers', async () => {
+    const headerReq = new Request(url('/api/search?q=test'), {
+      headers: { authorization: 'fixture-api-key', [GUARD_HEADER]: '1' },
+    });
+    const result = await guardApiRequest(stripClientGuardHeader(headerReq));
+    expect(result.blocked).toBeNull();
+    expect(result.headers['RateLimit-Limit']).toBe('60');
+    expect(result.headers['RateLimit-Remaining']).toBe('59');
+    expect(Number(result.headers['RateLimit-Reset'])).toBeGreaterThan(0);
+
+    currentIdentity = OWNER;
+    const cookieReq = new Request(url('/api/search'), {
+      headers: { cookie: 'sb-access-token=valid', [GUARD_HEADER]: '1' },
+    });
+    expect((await guardApiRequest(stripClientGuardHeader(cookieReq))).blocked).toBeNull();
+  });
+
+  it('prefers the edge-provided client IP over a spoofable x-forwarded-for', async () => {
+    currentIdentity = OWNER;
+    const req = (spoofed: string) => new Request(url('/api/boards/delete?key=x'), {
+      headers: {
+        cookie: 'sb-access-token=valid',
+        'cf-connecting-ip': '192.0.2.10',
+        'x-forwarded-for': spoofed,
+      },
+    });
+    for (let i = 0; i < 10; i++) {
+      expect((await guardApiRequest(req(`198.51.100.${i + 1}`))).blocked).toBeNull();
+    }
+    expect((await guardApiRequest(req('203.0.113.99'))).blocked!.status).toBe(429);
+  });
+
+  it('bounds the rate-limit map and evicts stale identities', () => {
+    rateLimit.resetRateLimits();
+    for (let i = 0; i < rateLimit.RATE_LIMIT_MAX_ENTRIES + 250; i++) {
+      rateLimit.checkRateLimit('default', `spoofed-${i}`);
+    }
+    expect(rateLimit.trackedRateLimitEntries()).toBeLessThanOrEqual(rateLimit.RATE_LIMIT_MAX_ENTRIES);
+    expect(rateLimit.evictRateLimitEntries(Date.now() + 120_000)).toBeGreaterThan(0);
+    expect(rateLimit.trackedRateLimitEntries()).toBeLessThan(rateLimit.RATE_LIMIT_MAX_ENTRIES);
+  });
+});
+
+describe('board creation key parity (BLOCKER-2)', () => {
+  const payload = { key: 'serverKey1', board: '/bin/serverKey1', status: 201 };
+
+  it('uses the server-returned key, not the locally generated one', () => {
+    expect(createdBoardKey(payload)).toBe('serverKey1');
+    expect(createdBoardKey({ key: '' })).toBeNull();
+    expect(createdBoardKey(null)).toBeNull();
+    expect(createdBoardUrl(payload, 'https://codeboard.tech/')).toBe(
+      'https://codeboard.tech/bin/serverKey1',
+    );
+  });
+
+  it('both creation pages consume response.key for clipboard/navigation', async () => {
+    const sources = await Promise.all(
+      ['../pages/index.tsx', '../pages/fork/[id].tsx'].map(
+        async (p) => await Bun.file(new URL(p, import.meta.url)).text(),
+      ),
+    );
+    for (const source of sources) {
+      expect(source).toContain('createdBoardKey(created)');
+      expect(source).toContain('/bin/${boardKey}');
+      expect(source).not.toContain('/bin/${keyId}');
+    }
+    expect(sources[0]).toContain('createdBoardUrl(created, location.origin)');
+  });
+});
+
+describe('immutable authorization subject (BLOCKER-3)', () => {
+  const ATTACKER = {
+    pid: 'attacker-auth-id',
+    userId: 'attacker-auth-id',
+    providerIds: ['attacker-verified-gh'],
+    email: 'attacker@example.test',
+  };
+  const VICTIM_PROVIDER_ID = 'victim-provider-id';
+
+  it('ignores a mutated user_metadata.provider_id when deriving the subject', () => {
+    const user = {
+      id: 'attacker-auth-id',
+      user_metadata: { provider_id: VICTIM_PROVIDER_ID },
+      identities: [{ id: 'attacker-verified-gh', identityData: { provider_id: 'attacker-verified-gh' } }],
+    } as any;
+    const identity = identityFromVerifiedUser(user);
+    expect(identity.pid).toBe('attacker-auth-id');
+    expect(identity.providerIds).toContain('attacker-verified-gh');
+    expect(identitySubjects(identity)).not.toContain(VICTIM_PROVIDER_ID);
+  });
+
+  it('does not reveal a victim apiKey after a metadata mutation', async () => {
+    currentIdentity = ATTACKER;
+    storeMock.getUserById = async (id: string) => {
+      if (id === VICTIM_PROVIDER_ID) return { id: VICTIM_PROVIDER_ID, apiKey: 'TEST_LEAK_SENTINEL' };
+      if (id === ATTACKER.pid) return { id: ATTACKER.pid, apiKey: 'TEST_ATTACKER_KEY' };
+      return null;
+    };
+    const res = await ensureRoute(new Request(url('/api/user/ensure')) as any);
+    const raw = await res.text();
+    expect(raw).not.toContain('TEST_LEAK_SENTINEL');
+    expect((await json(new Response(raw))).user.apiKey).toBe('TEST_ATTACKER_KEY');
+  });
+
+  it('cannot delete, update or list a victim board via a metadata mutation', async () => {
+    currentIdentity = ATTACKER;
+    const victimBoard = { key: 'victim', author: VICTIM_PROVIDER_ID, madeBy: VICTIM_PROVIDER_ID };
+    storeMock.getBoard = async () => victimBoard;
+    let deleted = false;
+    storeMock.deleteBoard = async () => { deleted = true; };
+    expect((await deleteRoute(new Request(url('/api/boards/delete?key=victim')) as any)).status).toBe(403);
+    expect(deleted).toBe(false);
+
+    expect((await updateRoute(new Request(url('/api/boards/update'), {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key: 'victim', name: 'taken' }),
+    }) as any)).status).toBe(403);
+    expect(updated).toBeNull();
+
+    const queried: string[] = [];
+    storeMock.listBoardsByAuthor = async (author: string) => { queried.push(author); return []; };
+    storeMock.listBoardsByMadeBy = async (madeBy: string) => { queried.push(madeBy); return []; };
+    expect((await listRoute(new Request(url('/api/boards/list')) as any)).status).toBe(200);
+    expect(queried).not.toContain(VICTIM_PROVIDER_ID);
+    expect(identityOwnsBoard(victimBoard, ATTACKER)).toBe(false);
+  });
+
+  it('still recognises legacy provider-id ownership attested by user.identities', async () => {
+    const legacy = { pid: 'legacy-auth-id', userId: 'legacy-auth-id', providerIds: ['legacy-gh'] };
+    expect(identityOwnsBoard({ author: 'legacy-gh', madeBy: null }, legacy)).toBe(true);
+    currentIdentity = legacy;
+    storeMock.getBoard = async () => ({ key: 'legacy', author: 'legacy-gh', madeBy: 'legacy-gh' });
+    let deletedKey = '';
+    storeMock.deleteBoard = async (key: string) => { deletedKey = key; };
+    expect((await deleteRoute(new Request(url('/api/boards/delete?key=legacy')) as any)).status).toBe(200);
+    expect(deletedKey).toBe('legacy');
+
+    storeMock.getUserById = async (id: string) =>
+      id === 'legacy-gh' ? { id: 'legacy-gh', apiKey: 'TEST_LEGACY_SENTINEL' } : null;
+    const res = await ensureRoute(new Request(url('/api/user/ensure')) as any);
+    expect((await json(res)).user.apiKey).toBe('TEST_LEGACY_SENTINEL');
+  });
+});
+
+describe('credentialed CORS allowlist (MAJOR-1)', () => {
+  const env = {
+    CANONICAL_ORIGIN: 'https://codeboard.tech',
+    ALLOWED_ORIGINS: 'https://app.example.com, not-an-origin ,https://staging.example.com/',
+  };
+
+  it('reflects only allowed origins, with credentials', () => {
+    for (const origin of ['https://codeboard.tech', 'https://app.example.com', 'https://staging.example.com']) {
+      const headers = corsHeadersFor(new Request(url('/api/ping'), { headers: { origin } }), env);
+      expect(headers['Access-Control-Allow-Origin']).toBe(origin);
+      expect(headers['Access-Control-Allow-Credentials']).toBe('true');
+    }
+  });
+
+  it('never reflects an arbitrary origin and never sends credentials for it', () => {
+    const headers = corsHeadersFor(
+      new Request(url('/api/ping'), { headers: { origin: 'https://evil.example.net' } }),
+      env,
+    );
+    expect(headers['Access-Control-Allow-Origin']).toBe('*');
+    expect(headers['Access-Control-Allow-Credentials']).toBeUndefined();
+    expect(headers.Vary).toBe('Origin');
+  });
+
+  it('uses non-credentialed defaults when no Origin is supplied', () => {
+    const headers = corsHeadersFor(new Request(url('/api/ping')), env);
+    expect(headers['Access-Control-Allow-Origin']).toBe('*');
+    expect(headers['Access-Control-Allow-Credentials']).toBeUndefined();
+  });
+
+  it('ignores malformed configured origins', () => {
+    const list = allowedOrigins(env);
+    expect(list).toContain('https://app.example.com');
+    expect(list).not.toContain('not-an-origin');
+    expect(list).not.toContain('*');
   });
 });

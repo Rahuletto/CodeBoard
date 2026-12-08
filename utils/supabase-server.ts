@@ -231,12 +231,71 @@ export function finalizeRouteResponse(req: Request, response: Response): Respons
 export const flushAuthHeaders = finalizeRouteResponse;
 
 export type VerifiedIdentity = {
+  /** Authoritative authorization subject: the immutable Supabase auth UUID. */
   pid: string;
   userId: string;
+  /**
+   * Provider ids attested by Supabase Auth in `user.identities`. Used only to
+   * recognise legacy boards/rows whose author id was a provider id; never
+   * sourced from the user-editable `user_metadata`.
+   */
+  providerIds: string[];
   email?: string;
   name?: string;
   avatarUrl?: string;
 };
+
+/** Build the verified subject list from a getUser()-validated Supabase user. */
+export function identityFromVerifiedUser(user: User): VerifiedIdentity {
+  const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const providerIds: string[] = [];
+  const identities = (user as any).identities;
+  if (Array.isArray(identities)) {
+    for (const identity of identities) {
+      // Supabase-managed identity fields, not user_metadata.
+      const candidates: unknown[] = [
+        identity?.id,
+        identity?.identityData?.provider_id,
+        identity?.identity_data?.provider_id,
+      ];
+      for (const candidate of candidates) {
+        if (typeof candidate === 'string' && candidate && !providerIds.includes(candidate)) {
+          providerIds.push(candidate);
+        }
+      }
+    }
+  }
+  return {
+    pid: user.id,
+    userId: user.id,
+    providerIds,
+    email: user.email,
+    // Display-only metadata: never used for ownership or key disclosure.
+    name: typeof metadata.name === 'string' ? metadata.name : undefined,
+    avatarUrl: typeof metadata.avatar_url === 'string' ? metadata.avatar_url : undefined,
+  };
+}
+
+/** Every subject this verified caller legitimately owns. */
+export function identitySubjects(
+  identity: Pick<VerifiedIdentity, 'pid' | 'userId' | 'providerIds'>,
+): string[] {
+  const subjects = [identity.pid, identity.userId, ...(identity.providerIds || [])];
+  return [...new Set(subjects.filter((s): s is string => typeof s === 'string' && s.length > 0))];
+}
+
+/** Ownership check shared by every board mutation and listing path. */
+export function identityOwnsBoard(
+  board: { author?: unknown; madeBy?: unknown } | null,
+  identity: Pick<VerifiedIdentity, 'pid' | 'userId' | 'providerIds'>,
+): boolean {
+  if (!board) return false;
+  const subjects = new Set(identitySubjects(identity));
+  return (
+    (typeof board.author === 'string' && subjects.has(board.author)) ||
+    (typeof board.madeBy === 'string' && subjects.has(board.madeBy))
+  );
+}
 
 /**
  * Verified identity for server code. Uses getUser() (network validation),
@@ -252,15 +311,5 @@ export async function getVerifiedUser(req: Request): Promise<VerifiedIdentity | 
     return null;
   }
   if (!user) return null;
-  const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
-  const pid = typeof metadata.provider_id === 'string' && metadata.provider_id
-    ? metadata.provider_id
-    : user.id;
-  return {
-    pid,
-    userId: user.id,
-    email: user.email,
-    name: typeof metadata.name === 'string' ? metadata.name : undefined,
-    avatarUrl: typeof metadata.avatar_url === 'string' ? metadata.avatar_url : undefined,
-  };
+  return identityFromVerifiedUser(user);
 }

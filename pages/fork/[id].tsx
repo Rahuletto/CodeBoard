@@ -39,6 +39,7 @@ import { createServerSupabaseClient } from '../../utils/supabase-server';
 import { useSession } from '../../utils/supabase-context';
 
 // Our Imports
+import { createdBoardKey } from '../../utils/board-create';
 import { extensions } from '../../utils/extensions';
 import { BoardFile } from '../../utils/types/board';
 
@@ -340,8 +341,11 @@ export default function Fork({
       }),
     });
 
-    if (!res.ok) router.push('/500');
-    else router.push(`/bin/${keyId}`);
+    const created = await res.json().catch(() => null);
+    // Navigate with the key the server actually stored the board under.
+    const boardKey = createdBoardKey(created);
+    if (!res.ok || !boardKey) router.push('/500');
+    else router.push(`/bin/${boardKey}`);
   };
 
   // Find if its File ---------------------------------

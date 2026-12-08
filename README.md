@@ -72,6 +72,7 @@ only**. Set production values with `wrangler secret put <NAME>` rather than comm
 | Name | Purpose |
 | --- | --- |
 | `CANONICAL_ORIGIN` | Override the origin printed in OG images and `map.xml` (default `https://codeboard.tech`; otherwise derived from a public request origin) |
+| `ALLOWED_ORIGINS` | Comma-separated list of additional origins allowed for credentialed CORS (scheme + host only, e.g. `https://app.example.com,https://staging.example.com`). The canonical origin is always allowed; other origins get the non-credentialed default. |
 | `MIGRATION_ADMIN_TOKEN` | Secret guarding the one-off `/api/admin/migrate` endpoint |
 | `SUPABASE_URL` | Used only by `scripts/migrate-supabase-to-do.ts` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Used only by the migration script; never expose to the client |
@@ -107,3 +108,22 @@ existing Supabase rows:
 The import is idempotent: existing rows are updated in place and new rows inserted. The
 Durable Object also rebuilds its FTS index for imported boards. Do not run the migration
 script as part of CI.
+
+#### Ownership mapping for legacy `provider_id` rows
+
+Pre-Workers code stored `author`/`madeBy` (and `Users.id`) from
+`user_metadata.provider_id`, which is user-editable. New boards and user rows use the
+immutable Supabase auth UUID (`user.id`) as their owner id. Legacy rows remain readable
+and editable by their real owner: the server builds its ownership allowlist from
+`user.identities` (Supabase-attested provider ids) plus `user.id`, and never from
+`user_metadata`. No row rewrite is required for a user whose provider id is present in
+`user.identities`. If a legacy row's `author`/`madeBy` or `Users.id` cannot be matched to
+a verified identity, remap that row manually in the Durable Object before the user relies
+on it; otherwise it will not be listed or editable. A caller who edits their own
+`user_metadata.provider_id` gains no access to another user's key or boards.
+
+The edge gate also carries its "already guarded" state out-of-band on an internal
+Request object, never in `x-codeboard-api-guarded`; that inbound header is stripped, so
+forging it cannot skip authentication or rate limits. CORS reflects an Origin with
+`Access-Control-Allow-Credentials: true` only for the canonical origin or an origin in
+`ALLOWED_ORIGINS`.

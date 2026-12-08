@@ -4,7 +4,11 @@ import { useRouter } from 'next/router';
 import React, { useLayoutEffect, useState } from 'react';
 
 // Auth and Database
-import { createServerSupabaseClient } from '../utils/supabase-server';
+import {
+  createServerSupabaseClient,
+  identityFromVerifiedUser,
+  identitySubjects,
+} from '../utils/supabase-server';
 import { useSession, useSupabaseClient } from '../utils/supabase-context';
 
 // Styles
@@ -259,18 +263,41 @@ export const getServerSideProps = async (ctx) => {
     return { redirect: { destination: '/auth/signin', permanent: false } };
 
   const metadata = (authUser.user_metadata ?? {}) as Record<string, unknown>;
-  const pid =
-    typeof metadata.provider_id === 'string' && metadata.provider_id
-      ? metadata.provider_id
-      : authUser.id;
+  // Immutable auth identity: user_metadata.provider_id is user-editable.
+  // Attested provider ids from user.identities only cover legacy board rows.
+  const identity = identityFromVerifiedUser(authUser);
+  const subjects = identitySubjects(identity);
   const { getStore } = await import('../utils/store');
   const store = await getStore();
-  const user = await store.getUserById(pid);
+  let user = null;
+  for (const subject of subjects) {
+    const found = await store.getUserById(subject);
+    if (found) {
+      user = found;
+      break;
+    }
+  }
   if (!user)
     return { redirect: { destination: '/auth/signin', permanent: false } };
 
-  const boards = await store.listBoardsByAuthor(pid, 100);
-  const apiBds = await store.listBoardsByMadeBy(pid, 100);
+  const boards: any[] = [];
+  const apiBds: any[] = [];
+  const seenBoards = new Set<string>();
+  const seenApi = new Set<string>();
+  for (const subject of subjects) {
+    for (const board of await store.listBoardsByAuthor(subject, 100)) {
+      if (!seenBoards.has(String(board.key))) {
+        seenBoards.add(String(board.key));
+        boards.push(board);
+      }
+    }
+    for (const board of await store.listBoardsByMadeBy(subject, 100)) {
+      if (!seenApi.has(String(board.key))) {
+        seenApi.add(String(board.key));
+        apiBds.push(board);
+      }
+    }
+  }
 
   return {
     props: {

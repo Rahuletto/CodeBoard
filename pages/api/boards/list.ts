@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { finalizeRouteResponse, getVerifiedUser } from '../../../utils/supabase-server';
+import { finalizeRouteResponse, getVerifiedUser, identitySubjects } from '../../../utils/supabase-server';
 import { badRequestResponse, jsonResponse } from '../../../utils/api-responses';
 import { getStore } from '../../../utils/store';
 
@@ -37,13 +37,31 @@ export default async function GET(req: NextRequest) {
 
   const store = await getStore();
   const pid = identity.pid;
-  let bds: unknown[] = [];
-  let apiBds: unknown[] = [];
-  if (mode === 'all' || mode === 'user') {
-    bds = await store.listBoardsByAuthor(pid, lim, off);
-  }
-  if (mode === 'all' || mode === 'api') {
-    apiBds = await store.listBoardsByMadeBy(pid, lim, off);
+  // Include legacy provider-id ownership only when Supabase Auth attested it.
+  const subjects = identitySubjects(identity);
+  const bds: unknown[] = [];
+  const apiBds: unknown[] = [];
+  const seenUser = new Set<string>();
+  const seenApi = new Set<string>();
+  for (const subject of subjects) {
+    if (mode === 'all' || mode === 'user') {
+      for (const board of await store.listBoardsByAuthor(subject, lim, off)) {
+        const key = (board as { key?: unknown })?.key;
+        if (typeof key === 'string' && !seenUser.has(key)) {
+          seenUser.add(key);
+          bds.push(board);
+        }
+      }
+    }
+    if (mode === 'all' || mode === 'api') {
+      for (const board of await store.listBoardsByMadeBy(subject, lim, off)) {
+        const key = (board as { key?: unknown })?.key;
+        if (typeof key === 'string' && !seenApi.has(key)) {
+          seenApi.add(key);
+          apiBds.push(board);
+        }
+      }
+    }
   }
   return finalizeRouteResponse(req, jsonResponse({ bds, apiBds, pid }));
 }

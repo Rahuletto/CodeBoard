@@ -16,6 +16,10 @@ export const RATE_LIMITS: Record<RateLimitBucket, { limit: number; windowMs: num
 type Window = { count: number; resetAt: number };
 const windows = new Map<string, Window>();
 
+// Long-lived isolates must not accumulate one permanent entry per caller.
+// Sweep expired windows first; if still full, evict the oldest entries.
+export const RATE_LIMIT_MAX_ENTRIES = 10_000;
+
 export function bucketForPath(pathname: string): RateLimitBucket {
   if (pathname === '/api/save') return 'save';
   if (pathname === '/api/fetch') return 'fetch';
@@ -37,6 +41,7 @@ export function checkRateLimit(bucket: RateLimitBucket, identity: string, now = 
   const key = `${bucket}:${identity}`;
   let window = windows.get(key);
   if (!window || now >= window.resetAt) {
+    if (!window && windows.size >= RATE_LIMIT_MAX_ENTRIES) evictRateLimitEntries(now);
     window = { count: 0, resetAt: now + config.windowMs };
     windows.set(key, window);
   }
@@ -49,6 +54,27 @@ export function checkRateLimit(bucket: RateLimitBucket, identity: string, now = 
     resetAt: window.resetAt,
     retryAfterSeconds: Math.max(1, Math.ceil((window.resetAt - now) / 1000)),
   };
+}
+
+/** Drop expired windows, then the oldest ones until under the cap. */
+export function evictRateLimitEntries(now = Date.now()): number {
+  let evicted = 0;
+  for (const [key, value] of windows) {
+    if (now >= value.resetAt) {
+      windows.delete(key);
+      evicted++;
+    }
+  }
+  for (const [key] of windows) {
+    if (windows.size < RATE_LIMIT_MAX_ENTRIES) break;
+    windows.delete(key);
+    evicted++;
+  }
+  return evicted;
+}
+
+export function trackedRateLimitEntries(): number {
+  return windows.size;
 }
 
 // Exposed for tests; keeps memory bounded in long-lived isolates.

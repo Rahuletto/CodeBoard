@@ -35,6 +35,7 @@ const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
 
 // Our Imports
 import { AESEncrypt } from '../utils/aes';
+import { createdBoardKey, createdBoardUrl } from '../utils/board-create';
 import { extensions } from '../utils/extensions';
 import makeid from '../utils/makeid';
 import { BoardFile } from '../utils/types/board';
@@ -353,12 +354,18 @@ export default function Index({ madeBy }: { madeBy: User | null }) {
         madeBy: session ? session?.user?.user_metadata?.provider_id : null,
       }),
     });
-    await res.json();
+    const created = await res.json();
+    // The server generates the canonical key; the locally generated keyId sent
+    // in the request is deliberately ignored by /api/boards/create.
+    const boardKey = createdBoardKey(created);
+    if (!res.ok || !boardKey) {
+      router.push('/500');
+      return;
+    }
 
-    navigator.clipboard.writeText(`${location.origin}/bin/${keyId}`);
-
-    if (!res.ok) router.push('/500');
-    else router.push(`/bin/${keyId}`);
+    const boardUrl = createdBoardUrl(created, location.origin);
+    if (boardUrl) navigator.clipboard.writeText(boardUrl);
+    router.push(`/bin/${boardKey}`);
   };
 
   // Find if its File ------------------------------------------------
