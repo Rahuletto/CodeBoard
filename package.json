@@ -18,6 +18,7 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0",
     "lint": "oxlint",
+    "test": "bun test tests/",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

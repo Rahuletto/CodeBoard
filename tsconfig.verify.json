@@ -1,0 +1,39 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["dom", "dom.iterable", "ES2022"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "noImplicitAny": false,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve"
+  },
+  "files": [
+    "next-env.d.ts",
+    ".cloudflare/types/index.d.ts",
+    "utils/supabase-server.ts",
+    "utils/api-responses.ts",
+    "utils/api-guard.ts",
+    "utils/rate-limit.ts",
+    "utils/canonical-origin.ts",
+    "pages/api/boards/create.ts",
+    "pages/api/boards/delete.ts",
+    "pages/api/boards/update.ts",
+    "pages/api/boards/list.ts",
+    "pages/api/user/ensure.ts",
+    "pages/api/admin/migrate.ts",
+    "pages/auth/signin.tsx",
+    "pages/account.tsx",
+    "pages/api/og.tsx",
+    "pages/map.xml.ts",
+    "middleware.ts",
+    "cloudflare-entry.ts"
+  ]
+}
