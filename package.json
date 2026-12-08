@@ -80,7 +80,7 @@
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "typescript": "5.8.3",
-    "vite": "8.3.0"
+    "vite": "8.3.3"
   },
   "type": "module"
 }
