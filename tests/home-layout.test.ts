@@ -47,6 +47,21 @@ describe('home editor layout', () => {
     expect(phone).not.toMatch(/height:\s*\d+vh/);
   });
 
+  it('does not reserve phantom bottom padding below the mobile editor', () => {
+    const wrapper = block(mobile, '.codeWrapper');
+    // Guard that we are checking the mobile wrapper rule, which keeps its
+    // border / margin / radius treatment; only the stale 100px pad goes away.
+    expect(wrapper).toContain('border-bottom: 5px solid var(--background-dark)');
+    const padding = /padding-bottom:\s*([^;}]+)/.exec(wrapper);
+    if (padding) {
+      const value = padding[1].trim();
+      expect(
+        Number.parseFloat(value),
+        'mobile .codeWrapper must not reserve positive padding-bottom',
+      ).toBe(0);
+    }
+  });
+
   it('keeps the resizable two-pane editor shape on the home page', () => {
     expect(home).toContain('<div className="codeWrapper">');
     expect(home).toContain('<Allotment vertical={true} defaultSizes={[420, 80]}>');
