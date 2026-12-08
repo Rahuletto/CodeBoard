@@ -1,4 +1,5 @@
 import { getStore } from '../utils/store';
+import { canonicalOrigin } from '../utils/canonical-origin';
 
 function generateSiteMap(origin: string, boards: string[]) {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -57,9 +58,9 @@ function SiteMap() {
 }
 
 export async function getServerSideProps({ req, res }) {
-  const host = (req.headers?.host as string) || 'codeboard.marban.workers.dev';
+  const host = (req.headers?.host as string) || '';
   const protocol = host.includes('localhost') || host.startsWith('127.') ? 'http' : 'https';
-  const origin = `${protocol}://${host}`;
+  const origin = canonicalOrigin(host ? `${protocol}://${host}` : undefined);
 
   // Board keys come straight from the Durable Object store (no HTTP
   // self-fetch to a hardcoded production origin any more).

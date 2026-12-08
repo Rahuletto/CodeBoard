@@ -267,6 +267,62 @@ export class CodeBoardStore extends DurableObject {
       .toArray();
     return rows.map(rowToBoard);
   }
+
+  // Additive migration helpers. Used only by the secret-guarded admin route
+  // during a one-off Supabase -> Durable Object import; normal app traffic
+  // never calls them. Existing rows are updated in place, new rows inserted.
+  async countRows(): Promise<{ users: number; boards: number }> {
+    const users = Number(this.sql.exec("SELECT COUNT(*) AS c FROM users").toArray()[0]?.c ?? 0);
+    const boards = Number(this.sql.exec("SELECT COUNT(*) AS c FROM boards").toArray()[0]?.c ?? 0);
+    return { users, boards };
+  }
+
+  async importRows(users: UserRow[], boards: BoardRow[]): Promise<{ users: number; boards: number }> {
+    let importedUsers = 0;
+    let importedBoards = 0;
+    for (const u of users || []) {
+      if (!u || !u.id) continue;
+      this.sql.exec(
+        `INSERT INTO users (id,email,name,image,apiKey,verified) VALUES (?,?,?,?,?,?)
+         ON CONFLICT(id) DO UPDATE SET email=excluded.email, name=excluded.name,
+           image=excluded.image, apiKey=excluded.apiKey, verified=excluded.verified`,
+        String(u.id), String(u.email ?? ""), String(u.name ?? ""), String(u.image ?? ""),
+        String(u.apiKey ?? ""), u.verified ? 1 : 0
+      );
+      importedUsers += 1;
+    }
+    for (const b of boards || []) {
+      if (!b || !b.key) continue;
+      const row: BoardRow = {
+        key: String(b.key),
+        name: String(b.name ?? ""),
+        description: String(b.description ?? ""),
+        files: Array.isArray(b.files) ? b.files : [],
+        encrypt: Boolean(b.encrypt),
+        autoVanish: Boolean(b.autoVanish),
+        fork: b.fork ?? null,
+        createdAt: Number(b.createdAt ?? Date.now()),
+        author: b.author ?? null,
+        madeBy: b.madeBy ?? null,
+        views: Number(b.views ?? 0),
+      };
+      this.sql.exec(
+        `INSERT INTO boards (key,name,description,files,encrypt,autoVanish,fork,createdAt,author,madeBy,views)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(key) DO UPDATE SET name=excluded.name, description=excluded.description,
+           files=excluded.files, encrypt=excluded.encrypt, autoVanish=excluded.autoVanish,
+           fork=excluded.fork, createdAt=excluded.createdAt, author=excluded.author,
+           madeBy=excluded.madeBy, views=excluded.views`,
+        row.key, row.name, row.description, JSON.stringify(row.files),
+        row.encrypt ? 1 : 0, row.autoVanish ? 1 : 0,
+        row.fork ? JSON.stringify(row.fork) : null,
+        row.createdAt, row.author, row.madeBy, row.views
+      );
+      this.ftsUpsert(row);
+      importedBoards += 1;
+    }
+    return { users: importedUsers, boards: importedBoards };
+  }
 }
 
 function rowToUser(r: Record<string, unknown>): UserRow {

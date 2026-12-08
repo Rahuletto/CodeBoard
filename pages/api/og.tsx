@@ -1,5 +1,6 @@
 import { ImageResponse } from '@vercel/og';
 import { NextRequest } from 'next/server';
+import { canonicalOrigin } from '../../utils/canonical-origin';
 
 // Edge config
 export const config = {
@@ -38,6 +39,7 @@ export default async function GET(request: NextRequest) {
   const { mediumData, boldData, monoData } = await loadFonts();
 
   const { searchParams } = new URL(request.url);
+  const originHost = new URL(canonicalOrigin(request)).host;
 
   // ?title=<title>
   const hasTitle = searchParams.has('title');
@@ -132,7 +134,7 @@ export default async function GET(request: NextRequest) {
               fontSize: 36,
               fontFamily: '"DM Sans Bold"',
             }}>
-            codeboard.marban.workers.dev
+            {originHost}
           </h3>
           <svg
             style={{ position: 'absolute', left: 770 }}
