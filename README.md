@@ -55,8 +55,8 @@ The Workers build is produced by `bun run build:vinext` (`vite build`) and serve
 | `CODEBOARD_STORE` | Durable Object (`CodeBoardStore`, SQLite storage) | Boards and users |
 | `NEXT_PUBLIC_SUPABASE_URL` | secret | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | secret | Supabase anon key |
-| `NEXT_PUBLIC_KEY` | secret | Legacy API key used by `/api/save`, `/api/fetch`, etc. |
-| `NEXT_PUBLIC_ENCRPT` | secret | Encryption passphrase fallback |
+| `NEXT_PUBLIC_KEY` | secret | Public gateway key used by `/api/save`, `/api/fetch`, etc. |
+| `ENCRPT` | secret | AES passphrase (server-only; never sent to the browser) |
 | `SALT` | secret | Encryption salt |
 
 The `NEXT_PUBLIC_*` values above are also inlined into the browser bundle at build time, so

@@ -66,6 +66,10 @@ export default async function POST(req: NextRequest) {
     const data = {
       name: body.name || 'Untitled',
       description: body.description || 'No Description',
+      // Audit note: this public API intentionally stores plaintext with
+      // encrypt:false. It never handles the browser passphrase, and readers
+      // gate decryption on board.encrypt, so this stays consistent. Nothing to
+      // move server-side here.
       encrypt: false,
       autoVanish: false,
       fork: null,

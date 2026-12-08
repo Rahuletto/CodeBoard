@@ -2,7 +2,7 @@
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 NEXT_PUBLIC_KEY=
-NEXT_PUBLIC_ENCRPT=
+ENCRPT=
 SALT=
 
 # Optional Worker variables (do not commit values)

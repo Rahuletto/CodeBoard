@@ -1,32 +1,17 @@
 import { Board, BoardFile } from './types/board';
-import { AESDecrypt } from './aes';
-import { FetchResponse } from '../pages/api/fetch';
+import { AESDecrypt } from './aes-server';
+import type { FetchResponse } from '../pages/api/fetch';
 import { getStore } from './store';
 
-// Server-side (SSR) board fetch: read the DO directly and decrypt if needed.
-// Client-side (browser): the DO is unreachable from the browser, so go
-// through /api/fetch (which decrypts when authorized with NEXT_PUBLIC_KEY).
-// The `supabase` argument is kept for call-site compatibility; it is no
-// longer used to read board data (Supabase holds no board rows anymore).
+// Server-only (SSR) board fetch: read the DO directly and decrypt if needed.
+// Browser code must use utils/fetch-board.ts instead; importing this module
+// from a client component would bundle the AES module and the DO store into
+// the client. The `supabase` argument is kept for call-site compatibility; it
+// is no longer used to read board data (Supabase holds no board rows anymore).
 export async function sudoFetch(
   supabase: any,
   id: string,
-  client: boolean = false,
 ): Promise<false | FetchResponse> {
-  if (client) {
-    try {
-      const res = await fetch(`/api/fetch?id=${encodeURIComponent(id)}`, {
-        headers: { authorization: process.env.NEXT_PUBLIC_KEY || '' },
-      });
-      if (!res.ok) return false;
-      const board = (await res.json()) as FetchResponse;
-      if (!board || board.status !== 200) return false;
-      return board;
-    } catch {
-      return false;
-    }
-  }
-
   const store = await getStore();
   let board: Board = await store.getBoard(id);
 

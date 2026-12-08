@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { AESDecrypt } from '../../utils/aes';
+import { AESDecrypt } from '../../utils/aes-server';
 import { getStore } from '../../utils/store';
 import { Board, BoardFile } from '../../utils/types/board';
 

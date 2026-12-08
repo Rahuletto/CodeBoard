@@ -39,12 +39,11 @@ import { useSession } from '../../utils/supabase-context';
 
 // Our Imports
 import { extensions } from '../../utils/extensions';
-import { BoardFile } from '../../utils/types/board';
 
-import { sudoFetch } from '../../utils/sudo-fetch';
+
 import { Languages } from '../../utils/types/languages';
 
-import { FetchResponse } from '../api/fetch';
+import type { FetchResponse } from '../api/fetch';
 
 import AddFile from '../../components/AddFile';
 import MetaTags from '../../components/Metatags';
@@ -306,21 +305,7 @@ export default function Edit({
     // Stop the form from submitting and refreshing the page.
     event.preventDefault();
 
-    const { AESEncrypt } = await import('../../utils/aes');
-
-    let encryptedFiles: BoardFile[] = [];
-
-    if (encrypt) {
-      for (const file of files) {
-        encryptedFiles.push({
-          name: file.name,
-          language: file.language,
-          value: await AESEncrypt(file.value),
-          terminal: await AESEncrypt(file.terminal || ''),
-        });
-      }
-    } else encryptedFiles = files;
-
+    // Files are sent as plaintext; /api/boards/update encrypts server-side.
     const res = await fetch('/api/boards/update', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -331,7 +316,7 @@ export default function Edit({
         autoVanish: vanish,
         encrypt: encrypt,
         fork: board.fork,
-        files: encryptedFiles,
+        files,
         createdAt: board.createdAt,
         // Attribution only; the server re-derives ownership from its verified
         // identity and ignores this field. Never use user_metadata here.
@@ -599,6 +584,9 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
       },
     };
   const subjects = identitySubjects(identityFromVerifiedUser(user));
+  // Imported here so the server-only crypto/store modules never enter the
+  // client graph (getServerSideProps is stripped from the client bundle).
+  const { sudoFetch } = await import('../../utils/sudo-fetch');
   const board = await sudoFetch(supabase, context.params.id as string);
 
   if (!subjectsOwnBoard(subjects, board))

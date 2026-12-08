@@ -45,10 +45,10 @@ const LuShieldCheck = dynamic<React.ComponentProps<IconType>>(
 
 // Our Imports
 import MetaTags from '../../components/Metatags';
-import { sudoFetch } from '../../utils/sudo-fetch';
+
 import { BoardFile } from '../../utils/types/board';
 import { Languages } from '../../utils/types/languages';
-import { FetchResponse } from '../api/fetch';
+import type { FetchResponse } from '../api/fetch';
 
 // Auth
 import {
@@ -466,6 +466,9 @@ export default function Bin({
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
   const supabase = createServerSupabaseClient(context);
+  // Imported here so the server-only crypto/store modules never enter the
+  // client graph (getServerSideProps is stripped from the client bundle).
+  const { sudoFetch } = await import('../../utils/sudo-fetch');
   const board = await sudoFetch(supabase, context.params.id as string);
   if (!board)
     return {

@@ -1,9 +1,8 @@
 // NextJS Stuff
-import { useSupabaseClient } from '../../utils/supabase-context';
 import { GetServerSidePropsContext } from 'next';
 import router from 'next/router';
 import { useEffect, useState } from 'react';
-import { sudoFetch } from '../../utils/sudo-fetch';
+import { fetchBoardFromApi } from '../../utils/fetch-board';
 
 export default function MyComponent({
   id,
@@ -12,11 +11,10 @@ export default function MyComponent({
   id: string;
   file: string;
 }) {
-  const supabase = useSupabaseClient();
   const [text, setText] = useState('');
 
   useEffect(() => {
-    sudoFetch(supabase, id, true).then((b) => {
+    fetchBoardFromApi(id).then((b) => {
       if (!b) return router.push('/404');
 
       const f = b.files.find((a) => a.name == file)

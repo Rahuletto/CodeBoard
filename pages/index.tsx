@@ -34,7 +34,6 @@ const LuTimerOff = dynamic<React.ComponentProps<IconType>>(
 );
 
 // Our Imports
-import { AESEncrypt } from '../utils/aes';
 import { createdBoardKey, createdBoardUrl } from '../utils/board-create';
 import { extensions } from '../utils/extensions';
 import makeid from '../utils/makeid';
@@ -337,26 +336,15 @@ export default function Index({
     // Stop the form from submitting and refreshing the page.
     event.preventDefault();
 
-    let encryptedFiles: BoardFile[] = [];
-
-    if (encrypt) {
-      for (const file of files) {
-        encryptedFiles.push({
-          name: file.name,
-          language: file.language,
-          value: await AESEncrypt(file.value),
-          terminal: await AESEncrypt(file.terminal || ''),
-        });
-      }
-    } else encryptedFiles = files;
-
+    // Files are sent as plaintext. /api/boards/create encrypts them
+    // server-side when `encrypt` is true; the passphrase never leaves the server.
     const res = await fetch('/api/boards/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: title || 'Untitled',
         description: description || 'No Description',
-        files: encryptedFiles,
+        files,
         key: keyId,
         autoVanish: vanish,
         encrypt: encrypt,

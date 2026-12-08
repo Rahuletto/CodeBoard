@@ -12,13 +12,10 @@ import { loadLanguage } from '@uiw/codemirror-extensions-langs';
 
 // Our imports
 import { MetaTags } from '../../components';
-import { sudoFetch } from '../../utils/sudo-fetch';
+import { fetchBoardFromApi } from '../../utils/fetch-board';
 import { BoardFile } from '../../utils/types/board';
 import { Languages } from '../../utils/types/languages';
-import { FetchResponse } from '../api/fetch';
-
-// Database
-import { useSupabaseClient } from '../../utils/supabase-context';
+import type { FetchResponse } from '../api/fetch';
 
 // Skeleton
 import Skeleton from 'react-loading-skeleton';
@@ -38,7 +35,6 @@ const FileSelect = dynamic(() => import('../../components/FileSelect'), {
 
 export function Embed({ id }: { id: string }) {
   const router = useRouter();
-  const supabase = useSupabaseClient();
 
   const [theme, setTheme] = useState<'light' | 'dark' | string>();
 
@@ -53,7 +49,7 @@ export function Embed({ id }: { id: string }) {
   useEffect(() => {
     setTheme(localStorage.getItem('theme') || 'dark');
 
-    sudoFetch(supabase, id, true).then((b) => {
+    fetchBoardFromApi(id).then((b) => {
       if (!b) return router.push('/404');
       setBoard(b);
       setFile(b.files[0])
