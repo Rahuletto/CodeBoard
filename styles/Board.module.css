@@ -24,7 +24,12 @@
   z-index: 4;
   background: rgb(39 44 53 / 90%);
   border-radius: 12px;
+  /* Below the 69px file-holder bar (+5px wrapper border, +10px hover margin):
+     without an explicit top the pill's static position lands on top of the
+     bar's Copy URL / Embed icon buttons and overlaps them. */
+  top: 80px;
   right: 6px;
+  max-width: calc(100% - 12px);
   margin-top: 0px;
   border: 3px solid var(--background-dark);
   transition: 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
