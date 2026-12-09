@@ -70,6 +70,24 @@ For local development, copy `.dev.vars.example` to `.dev.vars` (mode `0600`) and
 values. `.dev.vars` and `.dev.vars.*` are gitignored; the example contains variable **names
 only**. Set production values with `wrangler secret put <NAME>` rather than committing them.
 
+### GitHub OAuth callback URL (required)
+
+better-auth serves the GitHub callback at `<BETTER_AUTH_URL>/api/auth/callback/github`. The
+GitHub OAuth App (`https://github.com/settings/developers`) must be registered with exactly
+that URL as its **Authorization callback URL**, or GitHub rejects sign-in with
+"redirect_uri is not associated with this application":
+
+| Environment | `BETTER_AUTH_URL` | Authorization callback URL to register |
+| --- | --- | --- |
+| Production | `https://code.marban.lol` | `https://code.marban.lol/api/auth/callback/github` |
+| Workers preview | `https://codeboard.marban.workers.dev` | `https://codeboard.marban.workers.dev/api/auth/callback/github` |
+| Local dev | `http://localhost:3000` | `http://localhost:3000/api/auth/callback/github` |
+
+GitHub OAuth Apps accept a single Authorization callback URL, so use a separate OAuth App per
+origin (or update the primary app when switching origins). If `BETTER_AUTH_URL` changes, update
+the callback URL to match the new origin. Paths such as `/auth/v1/callback` are wrong for this
+app and will trigger the error above.
+
 ### Optional variables
 
 | Name | Purpose |

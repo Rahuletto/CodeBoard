@@ -2,6 +2,12 @@
 # D1 binding AUTH_DB is configured in cloudflare.config.ts / wrangler config.
 BETTER_AUTH_SECRET=
 BETTER_AUTH_URL=
+# GitHub OAuth App (https://github.com/settings/developers) Authorization callback URL must be
+# exactly <BETTER_AUTH_URL>/api/auth/callback/github, e.g.:
+#   production: https://code.marban.lol/api/auth/callback/github
+#   workers.dev: https://codeboard.marban.workers.dev/api/auth/callback/github
+#   local dev: http://localhost:3000/api/auth/callback/github
+# GitHub OAuth Apps allow one callback URL per app — use a separate OAuth App per origin.
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
 NEXT_PUBLIC_KEY=
