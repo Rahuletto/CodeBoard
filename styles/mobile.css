@@ -78,7 +78,7 @@
 
   .codeWrapper {
     width: 96vw;
-    position: inherit;
+    position: relative;
     margin-left: auto;
     margin-right: auto;
     border-right: 5px solid var(--background-dark);
